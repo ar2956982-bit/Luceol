@@ -1,0 +1,3610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <!-- REQUERIMIENTO 2: PERMITIR ZOOM (user-scalable=yes) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <title>Lucel - Mundo de IA (Backend V2 Fixed)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Roboto:wght@400;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- ACE EDITOR FOR VS CODE EXPERIENCE -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.4.12/ace.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.4.12/ext-language_tools.js"></script> 
+    <!-- PYODIDE (Cargado dinámicamente en el Worker para simular Backend) -->
+    <style>
+        :root {
+            --accent-color: #f97316; /* Naranja Vibrante */
+            --bg-main: #080808;
+            --bg-sidebar: #080808;
+            --bg-topbar: rgba(8, 8, 8, 0.8);
+            --category-radius: 9999px;
+            --category-padding: 0.5rem 1.25rem;
+            --main-font: 'Inter', sans-serif;
+            --neural-accent: #A855F7;
+            --neural-bg: #020617;
+            --neural-danger: #ef4444;
+            
+            /* Creator (Genesis) Vars */
+            --genesis-accent: #eab308; /* Gold */
+            --genesis-bg: #1a0f0a;
+            --genesis-highlight: #dc2626;
+
+            /* Chat Vars */
+            --chat-bg: #0b141a;
+            --chat-header: #202c33;
+            --chat-input: #202c33;
+            --msg-ai: #202c33;
+            --msg-user: var(--accent-color);
+        }
+
+        body {
+            font-family: var(--main-font);
+            background-color: var(--bg-main);
+            color: #ffffff;
+            transition: background-image 0.5s ease;
+            background-repeat: no-repeat;
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            margin: 0;
+            /* Allow scroll for zoom unless specific class added */
+        }
+
+        /* APP WRAPPER FOR RESIZER */
+        #app-wrapper {
+            width: 100%;
+            height: 100vh;
+            overflow-x: hidden;
+            overflow-y: auto;
+            transition: all 0.3s ease;
+            background: var(--bg-main);
+            position: relative;
+            touch-action: auto; /* Changed via JS */
+        }
+
+        /* Device Simulator Modes */
+        #app-wrapper.mobile-mode {
+            width: 375px;
+            height: 812px;
+            margin: 20px auto;
+            border: 8px solid #333;
+            border-radius: 30px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+
+        #app-wrapper.tablet-mode {
+            width: 768px;
+            height: 1024px;
+            margin: 20px auto;
+            border: 8px solid #333;
+            border-radius: 20px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+
+        /* Utility class for Touch Lock */
+        .touch-locked {
+            touch-action: none !important;
+            overflow: hidden !important;
+        }
+
+        .glass-nav {
+            background: var(--bg-topbar);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .character-card {
+            transition: all 0.3s ease;
+            background: #121212;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            cursor: pointer;
+        }
+        .character-card:hover {
+            border-color: var(--accent-color);
+            background: #161616;
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, var(--accent-color) 0%, #ec4899 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .hero-glow {
+            position: absolute;
+            top: -150px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 800px;
+            height: 500px;
+            background: radial-gradient(circle, var(--accent-color) 0.1, transparent 70%);
+            opacity: 0.15;
+            z-index: -1;
+            pointer-events: none;
+        }
+        .tag-pill {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.2s;
+            border-radius: var(--category-radius);
+            padding: var(--category-padding);
+        }
+        .tag-pill.active {
+            background: var(--accent-color);
+            color: #ffffff;
+            border-color: var(--accent-color);
+        }
+        .dropdown-menu {
+            display: none;
+            background: #1a1a1a;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            z-index: 100;
+            border-radius: 12px;
+        }
+        .dropdown-menu.show {
+            display: block;
+        }
+        .is-favorite .heart-icon-btn {
+            fill: #ec4899;
+            color: #ec4899 !important;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Sidebar Neon Styles */
+        .sidebar-neon {
+            transform: translateX(-100%);
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+            background: var(--bg-sidebar);
+            backdrop-filter: blur(20px);
+        }
+        .sidebar-neon.active {
+            transform: translateX(0);
+        }
+        
+        /* Right Sidebar (Nucleo) Redesigned Styles - 80% WIDTH & OVERLAY */
+        .sidebar-right {
+            transform: translateX(100%);
+            transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1); /* Easing más suave */
+            border-left: 1px solid rgba(168, 85, 247, 0.2);
+            background: linear-gradient(180deg, rgba(10, 10, 12, 0.98) 0%, rgba(2, 6, 23, 1) 100%);
+            backdrop-filter: blur(30px);
+            box-shadow: -20px 0 50px rgba(0, 0, 0, 0.7);
+            width: 80%; /* REDISEÑO: 80% DE PANTALLA */
+            max-width: 800px; /* Límite para pantallas muy grandes */
+        }
+        .sidebar-right.active {
+            transform: translateX(0);
+        }
+        .nucleo-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(2px);
+            z-index: 75; /* Detrás del nucleo (80), encima del chat (55) */
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease;
+        }
+        .nucleo-backdrop.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .nucleo-header-glow {
+            text-shadow: 0 0 15px rgba(168, 85, 247, 0.8);
+            font-size: 0.9rem;
+        }
+        .nucleo-panel-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            padding: 16px; /* Más padding para legibilidad */
+            margin-bottom: 12px;
+            transition: all 0.2s;
+            position: relative;
+        }
+        .nucleo-panel-item:hover {
+            background: rgba(168, 85, 247, 0.08);
+            border-color: rgba(168, 85, 247, 0.4);
+            transform: translateX(4px);
+        }
+        /* CRUD Controls in Nucleus */
+        .nucleo-controls {
+            display: none;
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            gap: 6px;
+        }
+        .nucleo-panel-item:hover .nucleo-controls {
+            display: flex;
+        }
+        .nucleo-mini-btn {
+            padding: 6px;
+            border-radius: 6px;
+            background: rgba(0,0,0,0.7);
+            color: #e2e8f0;
+            transition: all 0.2s;
+        }
+        .nucleo-mini-btn:hover {
+            background: var(--neural-accent);
+            color: white;
+            transform: scale(1.1);
+        }
+
+        .neon-item {
+            transition: all 0.3s ease;
+            border: 1px solid transparent;
+        }
+        .neon-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--accent-color);
+        }
+        .sidebar-overlay {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            background: rgba(0,0,0,0.6);
+        }
+        .sidebar-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Settings Modal Styles */
+        .settings-modal {
+            display: none;
+            background: #0f172a;
+            border: 1px solid #334155;
+            max-width: 800px;
+            width: 95%;
+            max-height: 90vh;
+            overflow-y: auto;
+            border-radius: 8px;
+        }
+        .settings-modal.show {
+            display: flex;
+        }
+        .settings-header {
+            background: var(--accent-color);
+            color: #000;
+        }
+        .settings-tab-btn {
+            border-bottom: 2px solid transparent;
+        }
+        .settings-tab-btn.active {
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+        }
+        .neon-circle {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: scale 0.2s;
+        }
+        .neon-circle:hover {
+            scale: 1.1;
+        }
+        .neon-circle.active {
+            border-color: white;
+            transform: scale(1.1);
+        }
+        .style-card {
+            border: 1px solid #334155;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .style-card:hover {
+            border-color: var(--accent-color);
+            background: rgba(255,255,255,0.05);
+        }
+        .style-card.active {
+            border-color: var(--accent-color);
+            background: rgba(249, 115, 22, 0.1);
+        }
+
+        /* Neural Modal Styles */
+        .neural-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(10px);
+            z-index: 150;
+            align-items: center;
+            justify-content: center;
+        }
+        .neural-overlay.show {
+            display: flex;
+        }
+        .neural-modal {
+            background: var(--neural-bg);
+            width: 95%;
+            max-width: 1000px;
+            height: 85vh;
+            border: 1px solid rgba(168, 85, 247, 0.3);
+            box-shadow: 0 0 50px rgba(168, 85, 247, 0.1);
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .neural-header {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .neural-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        .neural-dock {
+            width: 64px;
+            border-right: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 1.5rem 0;
+            gap: 1.5rem;
+        }
+        .neural-dock-item {
+            position: relative;
+            color: #4b5563;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .neural-dock-item:hover {
+            color: var(--neural-accent);
+        }
+        .neural-dock-item.active {
+            color: var(--neural-accent);
+        }
+        .neural-dock-item.active::before {
+            content: '';
+            position: absolute;
+            left: -16px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 3px;
+            height: 20px;
+            background: var(--neural-accent);
+            box-shadow: 0 0 10px var(--neural-accent);
+        }
+        .neural-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 2.5rem;
+        }
+        .neural-input {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 6px;
+            padding: 0.75rem;
+            color: #fff;
+            font-size: 0.875rem;
+            width: 100%;
+            transition: border-color 0.2s;
+        }
+        .neural-input:focus {
+            outline: none;
+            border-color: var(--neural-accent);
+        }
+        .neural-label {
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #6b7280;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+        .secret-zone {
+            background: rgba(239, 68, 68, 0.05);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            padding: 1.5rem;
+            border-radius: 8px;
+        }
+        .sync-btn {
+            background: var(--neural-accent);
+            color: white;
+            padding: 0.75rem 2rem;
+            border-radius: 9999px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .sync-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(168, 85, 247, 0.4);
+        }
+        .file-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.05);
+            padding: 1rem; 
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .file-card:hover {
+            border-color: var(--neural-accent);
+            background: rgba(168, 85, 247, 0.05);
+        }
+
+        /* CREATOR (GENESIS) MODAL STYLES */
+        .creator-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.9);
+            backdrop-filter: blur(15px);
+            z-index: 160;
+            align-items: center;
+            justify-content: center;
+        }
+        .creator-overlay.show {
+            display: flex;
+        }
+        .creator-modal {
+            background: var(--genesis-bg);
+            width: 95%;
+            max-width: 1200px;
+            height: 90vh;
+            border: 1px solid rgba(234, 179, 8, 0.3);
+            box-shadow: 0 0 80px rgba(234, 179, 8, 0.15);
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .creator-header {
+            background: linear-gradient(90deg, #1a0f0a, #451a03);
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid rgba(234, 179, 8, 0.2);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .creator-dock {
+            width: 80px;
+            background: #0f0a05;
+            border-right: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem 0;
+            gap: 2rem;
+        }
+        .creator-dock-item {
+            color: #78350f;
+            transition: all 0.3s;
+            position: relative;
+        }
+        .creator-dock-item:hover, .creator-dock-item.active {
+            color: var(--genesis-accent);
+            filter: drop-shadow(0 0 8px rgba(234, 179, 8, 0.5));
+        }
+        .creator-input {
+            background: rgba(0,0,0,0.4);
+            border: 1px solid rgba(234, 179, 8, 0.2);
+            border-radius: 4px;
+            padding: 0.75rem;
+            color: #fff;
+            width: 100%;
+            font-family: 'Roboto', sans-serif;
+        }
+        .creator-input:focus {
+            outline: none;
+            border-color: var(--genesis-accent);
+            box-shadow: 0 0 15px rgba(234, 179, 8, 0.1);
+        }
+        .genesis-btn {
+            background: linear-gradient(135deg, #eab308, #d97706);
+            color: #000;
+            font-weight: 800;
+            padding: 0.75rem 3rem;
+            border-radius: 4px;
+            letter-spacing: 0.1em;
+            box-shadow: 0 0 20px rgba(234, 179, 8, 0.3);
+            transition: all 0.3s;
+        }
+        .genesis-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 40px rgba(234, 179, 8, 0.6);
+        }
+        /* New Slider Style for Creator */
+        .range-slider {
+            width: 100%;
+            height: 4px;
+            background: rgba(234, 179, 8, 0.2);
+            outline: none;
+            -webkit-appearance: none;
+            border-radius: 2px;
+        }
+        .range-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: var(--genesis-accent);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--genesis-accent);
+        }
+
+        /* CHAT SYSTEM & NUCLEO STYLES */
+        .chat-interface {
+            display: none;
+            background-color: var(--chat-bg);
+            background-image: linear-gradient(rgba(11, 20, 26, 0.95), rgba(11, 20, 26, 0.95)), url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png');
+            position: fixed;
+            inset: 0;
+            z-index: 55;
+            flex-direction: column;
+            padding-top: 64px; /* Space for Nav */
+            height: 100%; /* Fill container */
+        }
+        .chat-interface.active {
+            display: flex;
+        }
+        .chat-header {
+            background-color: var(--chat-header);
+        }
+        .chat-footer {
+            background-color: var(--chat-header);
+        }
+        .chat-bubble {
+            max-width: 80%;
+            padding: 8px 12px;
+            position: relative;
+            font-size: 0.9rem;
+            line-height: 1.4;
+            box-shadow: 0 1px 0.5px rgba(0,0,0,0.13);
+        }
+        .chat-bubble.ai {
+            background-color: var(--msg-ai);
+            color: #e9edef;
+            border-radius: 0 12px 12px 12px;
+            align-self: flex-start;
+        }
+        .chat-bubble.user {
+            background-color: var(--msg-user);
+            color: #111b21;
+            border-radius: 12px 12px 0 12px;
+            align-self: flex-end;
+        }
+        .chat-action {
+            font-style: italic;
+            opacity: 0.8;
+        }
+        .nucleo-btn-gold {
+            background: linear-gradient(135deg, #fbbf24, #d97706);
+            color: #000;
+            font-weight: 800;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            padding: 0.75rem 1rem;
+            border-radius: 6px;
+            box-shadow: 0 4px 15px rgba(217, 119, 6, 0.2);
+            transition: all 0.1s;
+        }
+        .nucleo-btn-gold:hover {
+            filter: brightness(1.1);
+        }
+        .nucleo-btn-gold:active {
+            transform: scale(0.96);
+        }
+
+        .nucleo-btn-red {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid #ef4444;
+            color: #ef4444;
+            font-weight: 800;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            padding: 0.75rem 1rem;
+            border-radius: 6px;
+            transition: all 0.1s;
+        }
+        .nucleo-btn-red:hover {
+            background: #ef4444;
+            color: white;
+        }
+        .nucleo-btn-red:active {
+            transform: scale(0.96);
+        }
+        
+        .nucleo-section {
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            padding-bottom: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        /* --- VISUAL STUDIO CODE OVERLAY STYLES --- */
+        #vscode-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #1e1e1e; /* VS Code Main Dark */
+            z-index: 200;
+            flex-direction: column;
+            font-family: 'Consolas', 'Courier New', monospace;
+            opacity: 1;
+            transform: scale(1);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+        #vscode-overlay.active {
+            display: flex;
+        }
+        #vscode-overlay.fade-out {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+        .vscode-top-bar {
+            height: 35px;
+            background: #3c3c3c;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 10px;
+            color: #cccccc;
+            font-size: 12px;
+            position: relative;
+        }
+        .vscode-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .vscode-close {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 12px;
+            height: 12px;
+            background: #ff5f56;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        .vscode-body {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+        .vscode-sidebar {
+            width: 250px;
+            background: #252526;
+            border-right: 1px solid #000;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        .vscode-explorer-header {
+            padding: 10px;
+            font-size: 11px;
+            font-weight: bold;
+            color: #bbbbbb;
+            text-transform: uppercase;
+            display: flex;
+            justify-content: space-between;
+        }
+        .vscode-explorer-menu-trigger {
+            cursor: pointer;
+            padding: 2px;
+        }
+        .vscode-explorer-menu-trigger:hover {
+            color: white;
+            background: #444;
+            border-radius: 4px;
+        }
+        .vscode-file-tree {
+            flex: 1;
+            padding: 5px;
+        }
+        
+        /* Advanced File Tree Styles */
+        .vfs-item {
+            padding: 3px 0 3px 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: #cccccc;
+            font-size: 13px;
+            border: 1px solid transparent;
+        }
+        .vfs-item:hover { background: #2a2d2e; }
+        .vfs-item.active { background: #37373d; color: #fff; }
+        .vfs-item.dragging { opacity: 0.5; background: #444; }
+        .vfs-folder-header { display: flex; align-items: center; gap: 5px; font-weight: bold; }
+        .vfs-indent { margin-left: 15px; border-left: 1px solid #444; }
+        .vfs-arrow { transition: transform 0.2s; font-size: 10px; }
+        .vfs-arrow.open { transform: rotate(90deg); }
+        .dirty-dot { width: 8px; height: 8px; background: white; border-radius: 50%; display: none; margin-left: auto; margin-right: 5px; }
+        .has-error { color: #f48771 !important; text-decoration: underline wavy #f48771; }
+        
+        .vscode-editor-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #1e1e1e;
+        }
+        .vscode-breadcrumbs {
+            height: 22px;
+            background: #1e1e1e;
+            border-bottom: 1px solid #2d2d2d;
+            display: flex;
+            align-items: center;
+            padding-left: 15px;
+            font-size: 11px;
+            color: #999;
+        }
+        .vscode-tabs {
+            height: 35px;
+            background: #2d2d2d;
+            display: flex;
+            overflow-x: auto;
+        }
+        .vscode-tab {
+            padding: 0 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #2d2d2d;
+            color: #969696;
+            font-size: 13px;
+            border-right: 1px solid #1e1e1e;
+            cursor: pointer;
+            min-width: 100px;
+        }
+        .vscode-tab:hover {
+            background: #2a2d2e;
+        }
+        .vscode-tab.active {
+            background: #1e1e1e;
+            color: #ffffff;
+            border-top: 2px solid #007acc;
+        }
+        .tab-close {
+            margin-left: auto;
+            border-radius: 50%;
+            padding: 2px;
+        }
+        .tab-close:hover {
+            background: #444;
+            color: white;
+        }
+        #ace-editor {
+            flex: 1;
+            font-size: 14px;
+        }
+        .vscode-terminal {
+            height: 200px;
+            background: #1e1e1e;
+            border-top: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+        }
+        .vscode-term-header {
+            padding: 5px 15px;
+            font-size: 11px;
+            text-transform: uppercase;
+            color: #ccc;
+            border-bottom: 1px solid #333;
+            display: flex;
+            gap: 15px;
+            background: #252526;
+        }
+        .term-tab { cursor: pointer; padding-bottom: 2px; }
+        .term-tab.active { border-bottom: 1px solid white; color: white; }
+        .vscode-term-content {
+            flex: 1;
+            padding: 10px;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            color: #fff;
+            overflow-y: auto;
+        }
+        .term-input-line { display: flex; gap: 5px; align-items: center; margin-top: 5px; }
+        .term-input { background: transparent; border: none; color: white; outline: none; flex: 1; font-family: inherit; }
+        
+        /* Context Menu */
+        #ctx-menu {
+            display: none;
+            position: absolute;
+            background: #252526;
+            border: 1px solid #454545;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+            z-index: 300;
+            width: 150px;
+        }
+        .ctx-item {
+            padding: 8px 12px;
+            font-size: 12px;
+            color: #ccc;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+        }
+        .ctx-item:hover { background: #094771; color: white; }
+        
+        .vscode-action-btn {
+            background: #007acc;
+            color: white;
+            border: none;
+            padding: 5px 15px;
+            font-size: 12px;
+            cursor: pointer;
+            margin: 5px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .vscode-action-btn:hover { background: #0062a3; }
+        #env-selector {
+            background: #3c3c3c;
+            color: white;
+            border: 1px solid #555;
+            font-size: 11px;
+            padding: 2px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-wrapper">
+
+    <!-- Sidebar Neon (Left) -->
+    <div id="sidebar-overlay" class="sidebar-overlay fixed inset-0 z-[60]"></div>
+    <aside id="sidebar" class="sidebar-neon fixed top-0 left-0 h-full w-72 z-[70] flex flex-col p-6">
+        <div class="flex items-center gap-2 mb-12">
+            <div id="app-logo-bg" class="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center shadow-lg shadow-orange-500/20">
+                <i data-lucide="monitor" class="w-5 h-5 text-black"></i>
+            </div>
+            <span class="text-xl font-bold tracking-tight">Lucel</span>
+            <button id="close-sidebar" class="ml-auto text-neutral-500 hover:text-white">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+        </div>
+
+        <nav class="flex flex-col gap-3">
+            <button id="btn-open-creator" class="neon-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium w-full text-left" data-i18n="create_char">
+                <i data-lucide="plus-circle" class="w-5 h-5"></i> Crear personaje
+            </button>
+            <a href="#" class="neon-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium" data-i18n="community">
+                <i data-lucide="users" class="w-5 h-5"></i> Comunidad
+            </a>
+            <button id="btn-open-neural" class="neon-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium w-full text-left">
+                <i data-lucide="brain-circuit" class="w-5 h-5"></i> <span data-i18n="neural_records">Expediente neuronal</span>
+            </button>
+        </nav>
+
+        <div class="mt-auto">
+            <button id="btn-open-settings" class="w-full neon-item flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium border-t border-white/5" data-i18n="settings_btn">
+                <i data-lucide="settings" class="w-5 h-5"></i> Configuraciones
+            </button>
+        </div>
+    </aside>
+
+    <!-- BACKDROP PARA NUCLEO (FOCUS MODE) -->
+    <div id="nucleo-backdrop" class="nucleo-backdrop"></div>
+
+    <!-- NÚCLEO V27 Sidebar (Right) - MEJORADA Y FUNCIONAL (80% SCREEN) -->
+    <aside id="right-sidebar" class="sidebar-right fixed top-0 right-0 h-full z-[80] flex flex-col p-0">
+        <div class="p-6 border-b border-purple-500/20 flex items-center justify-between bg-black/40 backdrop-blur-xl">
+            <div class="flex items-center gap-3">
+                <div class="relative">
+                    <i data-lucide="cpu" class="w-6 h-6 text-purple-500 animate-pulse"></i>
+                    <div class="absolute inset-0 bg-purple-500 blur-sm opacity-50"></div>
+                </div>
+                <div>
+                    <span class="text-sm font-black tracking-[0.2em] uppercase text-white nucleo-header-glow block">Núcleo V27 (OVERLAY)</span>
+                    <span class="text-[10px] text-green-400 font-mono">● MEMORY_LINK: ACTIVE</span>
+                </div>
+            </div>
+            <button id="close-right-sidebar" class="text-neutral-500 hover:text-white p-2 hover:bg-white/10 rounded-full transition-all">
+                <i data-lucide="minimize-2" class="w-6 h-6"></i>
+            </button>
+        </div>
+        
+        <div class="flex-1 overflow-y-auto p-8 custom-scrollbar grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- COLUMNA IZQUIERDA: MEMORIA Y CONTEXTO -->
+            <div class="flex flex-col gap-6">
+                <!-- MEMORIA -->
+                <div class="nucleo-section border-none p-0">
+                    <div class="flex items-center justify-between mb-4">
+                        <h4 class="text-xs font-bold text-purple-400 uppercase tracking-widest flex items-center gap-2">
+                            <i data-lucide="hard-drive" class="w-4 h-4"></i> Memoria (Contexto Activo)
+                        </h4>
+                        <span class="px-2 py-0.5 rounded bg-purple-900/30 border border-purple-500/30 text-[10px] text-purple-300">AUTO-GENERACIÓN ACTIVADA</span>
+                    </div>
+                    <button id="btn-add-context" class="nucleo-btn-gold w-full flex items-center justify-center gap-2 mb-6 transform transition-transform">
+                        <i data-lucide="plus" class="w-4 h-4"></i> AÑADIR BLOQUE MANUAL
+                    </button>
+                    
+                    <div class="space-y-4">
+                        <!-- HECHOS -->
+                        <div class="nucleo-panel-item border-l-4 border-l-green-500">
+                             <div class="flex items-center justify-between border-b border-white/5 pb-2 mb-3">
+                                 <p class="text-[11px] text-green-400 font-bold uppercase tracking-wider flex items-center gap-2">
+                                     <i data-lucide="zap" class="w-3 h-3"></i> HECHOS AUTO-GENERADOS (PYTHON)
+                                 </p>
+                             </div>
+                             <ul id="nucleo-facts-list" class="text-sm text-neutral-300 space-y-2 mt-2 font-medium">
+                                <!-- Facts inserted via JS -->
+                             </ul>
+                        </div>
+                        
+                        <!-- BLOQUES DE CONTEXTO -->
+                         <div id="nucleo-blocks-list" class="space-y-3">
+                             <!-- Context Blocks inserted via JS -->
+                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUMNA DERECHA: REGLAS Y CÓDIGO -->
+            <div class="flex flex-col gap-6">
+                <!-- REGLAS -->
+                <div class="nucleo-section border-none p-0">
+                    <h4 class="text-xs font-bold text-purple-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                         <i data-lucide="shield-alert" class="w-4 h-4"></i> Reglas Absolutas
+                    </h4>
+                    <button id="btn-add-rule" class="nucleo-btn-red w-full flex items-center justify-center gap-2 mb-6">
+                        <i data-lucide="shield" class="w-4 h-4"></i> NUEVA REGLA
+                    </button>
+                    <ul id="nucleo-rules-list" class="space-y-3">
+                        <!-- Rules inserted via JS -->
+                    </ul>
+                </div>
+
+                <!-- BANCO DE CODIGO -->
+                <div class="nucleo-section border-none p-0">
+                    <h4 class="text-xs font-bold text-purple-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                        <i data-lucide="terminal" class="w-4 h-4"></i> Banco de Código (Output)
+                    </h4>
+                    <div class="bg-[#020617] border border-purple-500/20 rounded-lg p-4 font-mono text-xs text-green-400 shadow-[inset_0_0_20px_rgba(0,0,0,0.8)] h-40 overflow-y-auto">
+                        > init_sequence_v27<br>
+                        > memory_monitor: <span class="text-green-500">LISTENING</span><br>
+                        > python_bridge: <span class="text-purple-400">CONNECTED</span><br>
+                        > _<span class="animate-pulse">|</span>
+                    </div>
+                </div>
+
+                 <!-- HISTORIAL & LOGS -->
+                <div class="nucleo-section border-none p-0">
+                    <div class="flex items-center justify-between text-xs text-neutral-300 mb-2 nucleo-panel-item">
+                        <span class="font-bold">Mensajes Totales Sesión:</span>
+                        <span id="msg-counter" class="font-mono text-purple-400 text-lg">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Expediente Neuronal Modal -->
+    <div id="neural-overlay" class="neural-overlay">
+        <div class="neural-modal">
+            <div class="neural-header">
+                <div class="flex items-center gap-3">
+                    <i data-lucide="fingerprint" class="text-purple-500 w-5 h-5"></i>
+                    <h2 class="text-xs font-black tracking-[0.3em] uppercase">Expediente Neuronal</h2>
+                </div>
+                <div class="flex items-center gap-4">
+                    <button class="text-neutral-500 hover:text-white transition-colors"><i data-lucide="maximize-2" class="w-4 h-4"></i></button>
+                    <button id="close-neural" class="text-neutral-500 hover:text-white transition-colors"><i data-lucide="x-circle" class="w-5 h-5"></i></button>
+                </div>
+            </div>
+
+            <div class="neural-container">
+                <!-- Left Dock: 10 Modules -->
+                <div class="neural-dock" id="neural-tabs-list">
+                    <button class="neural-dock-item active" data-neural-tab="biometrics" title="Perfil Biométrico"><i data-lucide="user-circle" class="w-6 h-6"></i></button>
+                    <button class="neural-dock-item" data-neural-tab="psychology" title="Psicología"><i data-lucide="smile" class="w-6 h-6"></i></button>
+                    <button class="neural-dock-item" data-neural-tab="ethics" title="Filosofía"><i data-lucide="balance-scale" class="w-6 h-6"></i></button>
+                    <button class="neural-dock-item" data-neural-tab="inventory" title="Inventario"><i data-lucide="package" class="w-6 h-6"></i></button>
+                    <button class="neural-dock-item" data-neural-tab="occupation" title="Ocupación"><i data-lucide="briefcase" class="w-6 h-6"></i></button>
+                    <button class="neural-dock-item" data-neural-tab="lore" title="Biografía"><i data-lucide="book-open" class="w-6 h-6"></i></button>
+                    <button class="neural-dock-item" data-neural-tab="skills" title="Habilidades"><i data-lucide="zap" class="w-6 h-6"></i></button>
+                    <button class="neural-dock-item" data-neural-tab="security" title="Seguridad"><i data-lucide="shield-alert" class="w-6 h-6"></i></button>
+                    <button class="neural-dock-item" data-neural-tab="files" title="Archivos"><i data-lucide="folder-open" class="w-6 h-6"></i></button>
+                    <button class="neural-dock-item" data-neural-tab="sync" title="Sincronización"><i data-lucide="activity" class="w-6 h-6"></i></button>
+                </div>
+
+                <!-- Content View -->
+                <div class="neural-content">
+                    <!-- Tab: Biometrics -->
+                    <div id="ntab-biometrics" class="neural-panel space-y-8">
+                        <div class="flex items-center gap-6">
+                            <div class="relative">
+                                <div class="w-32 h-32 rounded-full border-2 border-purple-500/50 p-1">
+                                    <img src="https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?auto=format&fit=crop&q=80&w=200" class="w-full h-full object-cover rounded-full" alt="Avatar">
+                                </div>
+                                <div class="absolute bottom-0 right-0 w-8 h-8 bg-purple-500 rounded-full flex items-center justify-center border-4 border-[#020617]">
+                                    <i data-lucide="camera" class="w-4 h-4 text-white"></i>
+                                </div>
+                            </div>
+                            <div class="flex-1 grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="neural-label">Nombre Completo</label>
+                                    <input type="text" id="neural-name" placeholder="Introduce nombre..." class="neural-input" value="Usuario">
+                                </div>
+                                <div>
+                                    <label class="neural-label">Edad / Ciclos</label>
+                                    <input type="number" id="neural-age" value="19" class="neural-input">
+                                </div>
+                                <div>
+                                    <label class="neural-label">Género / Identidad</label>
+                                    <input type="text" id="neural-gender" value="Masculino" class="neural-input">
+                                </div>
+                                <div>
+                                    <label class="neural-label">Altura</label>
+                                    <input type="text" id="neural-height" value="1.70" class="neural-input">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-6">
+                            <div>
+                                <label class="neural-label">Color de Ojos</label>
+                                <input type="text" id="neural-eyes" value="Marrones claros" class="neural-input">
+                            </div>
+                            <div>
+                                <label class="neural-label">Peinado</label>
+                                <input type="text" id="neural-hair" value="Normal corto, despeinado" class="neural-input">
+                            </div>
+                            <div class="col-span-2">
+                                <label class="neural-label">Estilo de Ropa</label>
+                                <input type="text" id="neural-clothes" value="Informal, deportiva" class="neural-input">
+                            </div>
+                            <div class="col-span-2">
+                                <label class="neural-label">Rasgos Distintivos</label>
+                                <textarea id="neural-features" class="neural-input h-24" placeholder="Cicatrices, tatuajes, implantes...">Cicatriz en la muñeca izquierda.</textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Psychology -->
+                    <div id="ntab-psychology" class="neural-panel hidden space-y-6">
+                        <div>
+                            <label class="neural-label">Personalidad</label>
+                            <textarea id="neural-personality" class="neural-input h-32" placeholder="Describe el perfil conductual..."></textarea>
+                        </div>
+                        <div class="grid grid-cols-2 gap-6">
+                            <div>
+                                <label class="neural-label">Gustos (Likes)</label>
+                                <textarea id="neural-likes" class="neural-input h-32" placeholder="Lista de afinidades..."></textarea>
+                            </div>
+                            <div>
+                                <label class="neural-label">Disgustos (Dislikes)</label>
+                                <textarea id="neural-dislikes" class="neural-input h-32" placeholder="Factores de rechazo..."></textarea>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="neural-label">Miedos / Fobias</label>
+                            <input id="neural-fears" type="text" class="neural-input" placeholder="Registro de vulnerabilidades...">
+                        </div>
+                    </div>
+
+                    <!-- Tab: Ethics -->
+                    <div id="ntab-ethics" class="neural-panel hidden space-y-6">
+                        <div>
+                            <label class="neural-label">Módulo Ético (Código Moral)</label>
+                            <textarea id="neural-ethics" class="neural-input h-32" placeholder="Sistema de creencias..."></textarea>
+                        </div>
+                        <div>
+                            <label class="neural-label">Rutina Diaria</label>
+                            <textarea id="neural-routine" class="neural-input h-32" placeholder="Descripción cronológica de movimientos habituales..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Inventory -->
+                    <div id="ntab-inventory" class="neural-panel hidden space-y-6">
+                        <label class="neural-label">Equipamiento Actual</label>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="p-4 bg-white/5 rounded-lg border border-white/10 flex items-center gap-3">
+                                <i data-lucide="smartphone" class="text-purple-500"></i>
+                                <span class="text-sm">Smartphone</span>
+                            </div>
+                            <div class="p-4 bg-white/5 rounded-lg border border-white/10 flex items-center gap-3">
+                                <i data-lucide="watch" class="text-purple-500"></i>
+                                <span class="text-sm">Reloj</span>
+                            </div>
+                            <div class="p-4 bg-white/5 rounded-lg border border-white/10 flex items-center gap-3">
+                                <i data-lucide="credit-card" class="text-purple-500"></i>
+                                <span class="text-sm">Cartera</span>
+                            </div>
+                        </div>
+                        <label class="neural-label mt-4">Otros Objetos / Carga</label>
+                        <textarea id="neural-inventory" class="neural-input h-24" placeholder="Desglosa otros objetos físicos..."></textarea>
+                    </div>
+
+                    <!-- Tab: Occupation -->
+                    <div id="ntab-occupation" class="neural-panel hidden space-y-6">
+                        <div>
+                            <label class="neural-label">Ocupación / Rol</label>
+                            <input id="neural-occupation" type="text" class="neural-input" placeholder="Ej: Analista de Sistemas, Estudiante...">
+                        </div>
+                        <div>
+                            <label class="neural-label">Lugar en la Estructura Social</label>
+                            <textarea id="neural-social" class="neural-input h-32" placeholder="Describe el estatus o rol del usuario en el sistema..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Lore -->
+                    <div id="ntab-lore" class="neural-panel hidden space-y-6">
+                        <div>
+                            <label class="neural-label">Biografía Completa (Lore)</label>
+                            <textarea id="neural-bio" class="neural-input h-64" placeholder="Historia de vida detallada para el motor de la IA...">Un usuario que acaba de llegar al sistema.</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Skills -->
+                    <div id="ntab-skills" class="neural-panel hidden space-y-6">
+                        <label class="neural-label">Matriz de Habilidades y Conocimientos</label>
+                        <textarea id="neural-skills" class="neural-input h-48" placeholder="Describe talentos, conocimientos técnicos o capacidades especiales..."></textarea>
+                        <div class="p-4 bg-purple-500/5 border border-purple-500/20 rounded-lg">
+                            <p class="text-[10px] text-purple-400 font-bold uppercase">Sugerencia:</p>
+                            <p class="text-xs text-neutral-400">Agrupa las habilidades por categorías (Físicas, Cognitivas, Técnicas) para una mayor precisión del modelo.</p>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Security & Secrets -->
+                    <div id="ntab-security" class="neural-panel hidden space-y-6">
+                        <div class="secret-zone">
+                            <div class="flex items-center gap-2 mb-4 text-red-500">
+                                <i data-lucide="lock" class="w-4 h-4"></i>
+                                <span class="text-[10px] font-black uppercase tracking-widest">Secretos Privados (Solo IA)</span>
+                            </div>
+                            <textarea id="neural-secrets" class="neural-input h-48 bg-red-500/5 border-red-500/20 focus:border-red-500" placeholder="Información clasificada que solo la IA procesará..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Files -->
+                    <div id="ntab-files" class="neural-panel hidden space-y-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <label class="neural-label">Fuentes de Información</label>
+                            <button class="text-[10px] bg-white/5 border border-white/10 px-3 py-1 rounded-full hover:bg-white/10">
+                                + NUEVO ARCHIVO
+                            </button>
+                        </div>
+                        <div class="space-y-4">
+                            <div class="file-card">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs font-bold uppercase tracking-wider">Mi Apariencia</span>
+                                    <i data-lucide="file-text" class="w-3 h-3 text-purple-500"></i>
+                                </div>
+                                <p class="text-[11px] text-neutral-400">Vestimenta: Campera negra fina con cremallera abierta, estilo urbano.</p>
+                            </div>
+                            <div class="file-card opacity-50">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs font-bold uppercase tracking-wider">Reglas del Sistema</span>
+                                    <i data-lucide="file-text" class="w-3 h-3 text-neutral-500"></i>
+                                </div>
+                                <p class="text-[11px] text-neutral-400">Directivas de comportamiento y restricciones...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Sync Details -->
+                    <div id="ntab-sync" class="neural-panel hidden space-y-6">
+                         <div class="flex flex-col items-center justify-center h-full py-10">
+                             <div class="relative mb-6">
+                                 <i data-lucide="cpu" class="w-16 h-16 text-purple-500 animate-pulse"></i>
+                             </div>
+                             <h3 class="text-sm font-bold uppercase tracking-widest mb-2">Enlace de Datos Activo</h3>
+                             <p class="text-xs text-neutral-500 text-center max-w-xs">Al presionar el botón de sincronización principal, todas las entradas de estos módulos se procesarán en el núcleo del motor.</p>
+                         </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Footer / Sync -->
+            <div class="p-6 border-t border-white/5 flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                    <span class="text-[10px] text-neutral-500 font-bold uppercase tracking-widest">Enlace Neuronal Estable</span>
+                </div>
+                <button id="btn-sync-neural" class="sync-btn">
+                    <i data-lucide="save" class="w-5 h-5"></i>
+                    SINCRONIZACIÓN NEURONAL
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CREATOR (GENESIS) OVERLAY - NEW EPIC MODE -->
+    <div id="create-overlay" class="creator-overlay">
+        <div class="creator-modal">
+            <div class="creator-header">
+                <div class="flex items-center gap-3">
+                    <div class="p-2 bg-yellow-500/20 rounded-lg border border-yellow-500/50">
+                        <i data-lucide="sparkles" class="w-6 h-6 text-yellow-500"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-black tracking-[0.2em] uppercase text-white">Sistema Génesis</h2>
+                        <p class="text-[10px] text-yellow-500/70 font-bold uppercase tracking-widest">Motor de Creación v4.0 (API CONNECTED)</p>
+                    </div>
+                </div>
+                <button id="close-creator" class="text-neutral-500 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-8 h-8"></i>
+                </button>
+            </div>
+            <div class="flex flex-1 overflow-hidden">
+                <!-- Creator Dock -->
+                <div class="creator-dock">
+                    <button class="creator-dock-item active" data-create-tab="identity" title="Identidad"><i data-lucide="user" class="w-6 h-6"></i></button>
+                    <button class="creator-dock-item" data-create-tab="appearance" title="Apariencia"><i data-lucide="eye" class="w-6 h-6"></i></button>
+                    <button class="creator-dock-item" data-create-tab="mind" title="Mente y Psique"><i data-lucide="brain" class="w-6 h-6"></i></button>
+                    <button class="creator-dock-item" data-create-tab="lore" title="Historia & Lore"><i data-lucide="scroll" class="w-6 h-6"></i></button>
+                    <button class="creator-dock-item" data-create-tab="world" title="Mundo & Inventario"><i data-lucide="globe" class="w-6 h-6"></i></button>
+                    <button class="creator-dock-item" data-create-tab="api" title="API & Cerebro"><i data-lucide="cpu" class="w-6 h-6"></i></button>
+                    <!-- SECCIÓN 8 AÑADIDA -->
+                    <button class="creator-dock-item" data-create-tab="python" title="IA Interactiva (Motor Python)"><i data-lucide="terminal" class="w-6 h-6"></i></button>
+                    
+                    <div class="flex-1"></div>
+                    <button id="creator-finish-btn" class="creator-dock-item text-green-500" title="Finalizar"><i data-lucide="check-circle" class="w-8 h-8"></i></button>
+                </div>
+                
+                <!-- Creator Content Area -->
+                <div class="flex-1 p-8 overflow-y-auto bg-gradient-to-br from-[#1a0f0a] to-black">
+                    
+                    <!-- Tab: Identity -->
+                    <div id="ctab-identity" class="creator-panel space-y-8 animate-fade-in">
+                        <h3 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-red-600 uppercase tracking-tighter">1. Identidad Central</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                             <div class="flex flex-col gap-4 items-center justify-center p-8 border border-dashed border-white/20 rounded-xl bg-white/5">
+                                 <div class="w-32 h-32 rounded-full bg-black border-2 border-yellow-500/30 flex items-center justify-center overflow-hidden">
+                                     <!-- Placeholder avatar -->
+                                     <i data-lucide="image-plus" class="w-10 h-10 text-white/50 absolute"></i>
+                                     <img id="creator-avatar-preview" src="" class="w-full h-full object-cover hidden">
+                                 </div>
+                                 <input type="text" id="creator-avatar-url" class="creator-input text-xs" placeholder="Pega URL de imagen aquí...">
+                             </div>
+                             <div class="space-y-6">
+                                 <div>
+                                     <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Nombre del Ente</label>
+                                     <input type="text" id="creator-name" class="creator-input" placeholder="Ej: Zephyr, El Observador...">
+                                 </div>
+                                 <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Edad / Ciclos</label>
+                                        <input type="text" class="creator-input" placeholder="Ej: 24, 3000 años...">
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Género</label>
+                                        <select class="creator-input bg-[#1a0f0a]">
+                                            <option>Masculino</option>
+                                            <option>Femenino</option>
+                                            <option>No Binario</option>
+                                            <option>Fluido</option>
+                                            <option>Desconocido</option>
+                                        </select>
+                                    </div>
+                                 </div>
+                                 <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Ocupación</label>
+                                        <input type="text" class="creator-input" placeholder="Ej: Hacker, Dios...">
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Arquetipo</label>
+                                        <select class="creator-input bg-[#1a0f0a]">
+                                            <option>Héroe</option>
+                                            <option>Villano</option>
+                                            <option>Mentor</option>
+                                            <option>Bufón</option>
+                                            <option>Amante</option>
+                                        </select>
+                                    </div>
+                                 </div>
+                             </div>
+                             <div class="col-span-1 md:col-span-2">
+                                <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Frase de Entrada (Greeting)</label>
+                                <textarea id="creator-greeting" class="creator-input h-24" placeholder="El primer mensaje que enviará. Sé creativo y establece el tono..."></textarea>
+                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Appearance -->
+                    <div id="ctab-appearance" class="creator-panel hidden space-y-8">
+                        <h3 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-red-600 uppercase tracking-tighter">2. Manifestación Física</h3>
+                        <div class="grid grid-cols-2 gap-6">
+                            <div class="col-span-2">
+                                <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Descripción Visual Detallada</label>
+                                <textarea id="creator-desc" class="creator-input h-32" placeholder="Cómo se ve, qué ropa lleva, color de ojos, cabello, aura..."></textarea>
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Estilo Artístico</label>
+                                <select class="creator-input bg-[#1a0f0a]">
+                                    <option>Anime Moderno</option>
+                                    <option>Realista 4K</option>
+                                    <option>Cyberpunk Neon</option>
+                                    <option>Pintura al Óleo</option>
+                                    <option>Pixel Art</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Altura exacta</label>
+                                <input type="text" class="creator-input" placeholder="Ej: 1.85m">
+                            </div>
+                             <div>
+                                <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Tono de Voz (Pitch)</label>
+                                <input type="range" class="range-slider mt-2" min="0" max="100">
+                                <div class="flex justify-between text-[10px] text-neutral-500 mt-1">
+                                    <span>Grave</span>
+                                    <span>Agudo</span>
+                                </div>
+                            </div>
+                             <div>
+                                <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Accesorios Distintivos</label>
+                                <input type="text" class="creator-input">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Mind -->
+                    <div id="ctab-mind" class="creator-panel hidden space-y-8">
+                        <h3 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-red-600 uppercase tracking-tighter">3. Psique & Comportamiento</h3>
+                         
+                        <!-- Sliders -->
+                        <div class="bg-white/5 p-6 rounded-xl border border-white/5 grid grid-cols-1 md:grid-cols-3 gap-6">
+                             <div>
+                                <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Empatía / Frialdad</label>
+                                <input type="range" class="range-slider" min="0" max="100">
+                                <div class="flex justify-between text-[10px] text-neutral-500 mt-1">
+                                    <span>Robot</span>
+                                    <span>Emocional</span>
+                                </div>
+                             </div>
+                             <div>
+                                <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Lógica / Caos</label>
+                                <input type="range" class="range-slider" min="0" max="100">
+                                <div class="flex justify-between text-[10px] text-neutral-500 mt-1">
+                                    <span>Calculador</span>
+                                    <span>Impulsivo</span>
+                                </div>
+                             </div>
+                             <div>
+                                <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Dominancia</label>
+                                <input type="range" class="range-slider" min="0" max="100">
+                                <div class="flex justify-between text-[10px] text-neutral-500 mt-1">
+                                    <span>Sumiso</span>
+                                    <span>Dominante</span>
+                                </div>
+                             </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-6">
+                             <div class="col-span-2">
+                                <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Personalidad Base</label>
+                                <textarea id="creator-personality" class="creator-input h-24" placeholder="Describe su comportamiento general (Tsundere, Yandere, Caballeroso, Tímido...)"></textarea>
+                             </div>
+                             <div>
+                                 <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Gustos (Atracciones)</label>
+                                 <textarea class="creator-input h-24" placeholder="Lo que ama..."></textarea>
+                             </div>
+                             <div>
+                                 <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Disgustos (Rechazos)</label>
+                                 <textarea class="creator-input h-24" placeholder="Lo que odia..."></textarea>
+                             </div>
+                             <div class="col-span-2">
+                                 <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Ejemplo de Diálogo (Importante)</label>
+                                 <textarea class="creator-input h-32 font-mono text-xs" placeholder="Usuario: Hola.
+Personaje: *Te mira con desdén* ¿Qué quieres ahora?"></textarea>
+                                 <p class="text-[10px] text-neutral-500 mt-1">Esto enseña a la IA cómo hablar exactamente.</p>
+                             </div>
+                         </div>
+                    </div>
+
+                    <!-- Tab: Lore -->
+                    <div id="ctab-lore" class="creator-panel hidden space-y-8">
+                         <h3 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-red-600 uppercase tracking-tighter">4. Crónicas y Pasado</h3>
+                         <div>
+                             <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Biografía Completa</label>
+                             <textarea id="creator-lore" class="creator-input h-96 font-mono text-sm" placeholder="Escribe aquí la historia completa del personaje. Esto definirá sus recuerdos profundos..."></textarea>
+                         </div>
+                    </div>
+
+                    <!-- Tab: World -->
+                    <div id="ctab-world" class="creator-panel hidden space-y-8">
+                         <h3 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-red-600 uppercase tracking-tighter">5. Mundo & Pertenencias</h3>
+                         <div class="grid grid-cols-2 gap-6">
+                             <div class="col-span-2">
+                                <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Escenario Inicial</label>
+                                <textarea class="creator-input h-24" placeholder="Dónde comienza la conversación... (Ej: Una cafetería lluviosa en Tokio)"></textarea>
+                             </div>
+                             <div>
+                                 <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Inventario</label>
+                                 <textarea class="creator-input h-32" placeholder="Objetos que lleva consigo..."></textarea>
+                             </div>
+                             <div>
+                                 <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Habilidades / Poderes</label>
+                                 <textarea class="creator-input h-32" placeholder="Capacidades sobrenaturales o talentos..."></textarea>
+                             </div>
+                             <div class="col-span-2">
+                                 <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Etiquetas (Tags)</label>
+                                 <input type="text" class="creator-input" placeholder="Ej: #Anime, #Romance, #SciFi...">
+                             </div>
+                         </div>
+                    </div>
+
+                    <!-- Tab: API & Cerebro (UPDATED SECTION) -->
+                    <div id="ctab-api" class="creator-panel hidden space-y-8">
+                         <h3 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-red-600 uppercase tracking-tighter">6. Cerebro & API (Avanzado)</h3>
+                         <div class="p-6 border border-yellow-500/30 rounded-xl bg-yellow-500/5">
+                             <p class="text-sm text-yellow-500 mb-4 font-bold">
+                                 <i data-lucide="zap" class="w-4 h-4 inline mr-2 text-yellow-500 fill-yellow-500"></i>
+                                 CONFIGURACIÓN DE IA (AUTOMÁTICA)
+                             </p>
+                             <p class="text-xs text-neutral-400 mb-6">El sistema inyectará una API Key funcional automáticamente según el modelo que elijas. No necesitas hacer nada.</p>
+                             
+                             <div class="space-y-6">
+                                 <div>
+                                     <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Modelo de IA / Endpoint</label>
+                                     <select id="creator-model" class="creator-input bg-[#1a0f0a]">
+                                         <!-- REQUERIMIENTO 3: OPCIÓN DE NO USAR API -->
+                                         <option value="none">⛔ No usar API (Solo Lógica Local)</option>
+                                         <optgroup label="Google Gemini (Nuevos - Auto Key)">
+                                             <option value="gemini-2.0-flash-exp">Gemini 2.0 Flash (Experimental)</option>
+                                             <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+                                             <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                                             <option value="gemini-3.0-pro-preview">Gemini 3 Pro Preview</option>
+                                             <option value="gemini-1.5-flash">Gemini 1.5 Flash (Estable)</option>
+                                             <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
+                                         </optgroup>
+                                         <optgroup label="OpenAI (Auto Key)">
+                                             <option value="gpt-4o">GPT-4o (Omni)</option>
+                                             <option value="gpt-4-turbo">GPT-4 Turbo</option>
+                                             <option value="gpt-4">GPT-4 (Original)</option>
+                                             <option value="gpt-3.5-turbo">GPT-3.5 Turbo</option>
+                                         </optgroup>
+                                         <optgroup label="Groq / Open Source (Auto Key)">
+                                             <option value="deepseek-r1-distill-llama-70b">DeepSeek R1 (Distill 70B)</option>
+                                             <option value="llama-3.3-70b-versatile">Llama 3.3 70B</option>
+                                             <option value="mixtral-8x7b-32768">Mixtral 8x7b</option>
+                                         </optgroup>
+                                         <optgroup label="Otros">
+                                             <option value="custom">Custom / Local LLM (Tu Propia IA)</option>
+                                         </optgroup>
+                                     </select>
+                                 </div>
+                                 
+                                 <div id="custom-endpoint-container" class="hidden">
+                                     <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">URL del Endpoint Personalizado</label>
+                                     <input type="text" id="creator-custom-url" class="creator-input" placeholder="Ej: http://127.0.0.1:5000/v1/chat/completions">
+                                     <p class="text-[10px] text-neutral-500 mt-2">Asegúrate de que tu IA local acepte solicitudes POST formato OpenAI.</p>
+                                 </div>
+
+                                 <div>
+                                     <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">API Key (Autocompletada)</label>
+                                     <input type="password" id="creator-api-key" class="creator-input text-green-400 font-mono" placeholder="Esperando selección...">
+                                     <p class="text-[10px] text-green-500 mt-2 flex items-center gap-2"><i data-lucide="check-circle" class="w-3 h-3"></i> Llave de sistema activa y funcionando.</p>
+                                 </div>
+                                 <div>
+                                    <label class="text-xs font-bold text-yellow-500/80 uppercase mb-2 block">Creatividad (Temperatura)</label>
+                                    <input type="range" class="range-slider mt-2" min="0" max="100" value="90">
+                                    <div class="flex justify-between text-[10px] text-neutral-500 mt-1">
+                                        <span>Preciso</span>
+                                        <span>Creativo</span>
+                                    </div>
+                                </div>
+                             </div>
+                         </div>
+                    </div>
+
+                    <!-- SECCIÓN 8 AÑADIDA: MOTOR PYTHON INTERACTIVO CON MEMORIA AUTOMÁTICA -->
+                    <div id="ctab-python" class="creator-panel hidden space-y-8">
+                        <h3 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-red-600 uppercase tracking-tighter">8. IA Interactiva (Motor Python)</h3>
+                        <div class="p-4 border border-blue-500/30 rounded-xl bg-blue-500/5 mb-4">
+                            <p class="text-xs text-blue-300 font-bold mb-2"><i data-lucide="server" class="w-4 h-4 inline mr-1"></i> BACKEND SIMULADO V3.5 (MEMORIA NEURONAL ACTIVA)</p>
+                            <p class="text-[10px] text-neutral-400">
+                                <b>Generación Automática:</b> Usa <code>memory.add_fact("dato")</code> para que la IA anote cosas en su base de datos persistente.<br>
+                                <b>Persistencia Absoluta:</b> Todo lo guardado se mantiene entre sesiones.<br>
+                                <b>Sincronización Total:</b> El panel 'NÚCLEO' se actualizará en tiempo real si el script detecta información nueva.
+                            </p>
+                        </div>
+                        <div class="h-[400px] w-full border border-white/10 rounded-lg overflow-hidden relative">
+                             <div id="creator-python-editor" class="absolute inset-0 w-full h-full"></div>
+                        </div>
+                        <div class="flex justify-between items-center text-[10px] text-neutral-500 uppercase font-bold">
+                            <span>Módulos: requests, json, re, memory</span>
+                            <span class="text-green-500 flex items-center gap-1"><i data-lucide="save" class="w-3 h-3"></i> Auto-Guardado Activado</span>
+                        </div>
+                    </div>
+
+                    <div class="pt-8">
+                        <button id="btn-invoke-character" class="genesis-btn w-full flex items-center justify-center gap-4">
+                             <i data-lucide="sparkles" class="w-5 h-5"></i> INVOCAR PERSONAJE MEJORADO
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-overlay" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] hidden flex items-center justify-center">
+        <div class="settings-modal flex flex-col shadow-2xl">
+            <div class="settings-header p-4 flex items-center justify-between">
+                <div class="flex items-center gap-2 font-black text-lg italic tracking-widest">
+                    <i data-lucide="monitor" class="w-6 h-6"></i> CONFIGURACIÓN
+                </div>
+                <button id="close-settings" class="text-black hover:scale-110 transition-transform"><i data-lucide="x-circle" class="w-6 h-6"></i></button>
+            </div>
+            
+            <div class="flex bg-[#020617] border-b border-white/5">
+                <button data-tab="visual" class="settings-tab-btn active px-6 py-4 text-xs font-bold uppercase tracking-widest">Visual</button>
+                <button data-tab="estilos" class="settings-tab-btn px-6 py-4 text-xs font-bold uppercase tracking-widest">Estilos</button>
+                <button data-tab="sistema" class="settings-tab-btn px-6 py-4 text-xs font-bold uppercase tracking-widest">Sistema</button>
+                <button data-tab="datos" class="settings-tab-btn px-6 py-4 text-xs font-bold uppercase tracking-widest">Datos</button>
+            </div>
+
+            <div class="p-8 overflow-y-auto overflow-x-hidden">
+                <!-- Tab: Visual -->
+                <div id="tab-visual" class="tab-content flex flex-col gap-8">
+                    <div>
+                        <label class="text-[10px] font-bold text-neutral-500 uppercase tracking-[0.2em] mb-4 block">Color Neón (Acento)</label>
+                        <div class="grid grid-cols-8 gap-3" id="neon-picker">
+                            <!-- JS Populated -->
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="flex flex-col gap-2">
+                            <label class="text-[10px] font-bold text-neutral-500 uppercase">Fondo General</label>
+                            <input type="color" id="color-bg-main" value="#080808" class="w-full h-10 bg-transparent border border-white/10 rounded cursor-pointer">
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <label class="text-[10px] font-bold text-neutral-500 uppercase">Barra Lateral</label>
+                            <input type="color" id="color-bg-sidebar" value="#080808" class="w-full h-10 bg-transparent border border-white/10 rounded cursor-pointer">
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <label class="text-[10px] font-bold text-neutral-500 uppercase">Barra Superior</label>
+                            <input type="color" id="color-bg-topbar" value="#080808" class="w-full h-10 bg-transparent border border-white/10 rounded cursor-pointer">
+                        </div>
+                    </div>
+
+                    <!-- BACKGROUND DRAG AND DROP ZONE -->
+                    <div class="mt-4 p-4 bg-white/5 rounded-lg border border-white/10">
+                        <label class="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-2 block">Imagen de Fondo (Wallapaper)</label>
+                        <div id="bg-drop-zone" class="border-2 border-dashed border-neutral-700 rounded-lg p-6 text-center cursor-pointer hover:border-orange-500 transition-colors">
+                            <p class="text-xs text-neutral-400 mb-2">Arrastra una imagen aquí o haz clic para elegir de tu galería</p>
+                            <i data-lucide="image" class="w-6 h-6 mx-auto text-neutral-500"></i>
+                            <input type="file" id="bg-file-input" class="hidden" accept="image/*">
+                        </div>
+                        <button id="clear-bg-btn" class="mt-2 text-[10px] text-red-500 hover:text-red-400 underline">Quitar Fondo Personalizado</button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 bg-white/5 rounded-lg">
+                         <div class="flex flex-col gap-3">
+                             <label class="text-[10px] font-bold text-neutral-500 uppercase">Diseño de Categorías</label>
+                             <select id="category-shape" class="bg-[#0f172a] border border-white/20 p-2 rounded text-sm">
+                                 <option value="pills">Píldora</option>
+                                 <option value="rounded">Cuadrado Redondeado</option>
+                             </select>
+                         </div>
+                         <div class="flex flex-col gap-3">
+                             <label class="text-[10px] font-bold text-neutral-500 uppercase">Tamaño</label>
+                             <select id="category-size" class="bg-[#0f172a] border border-white/20 p-2 rounded text-sm">
+                                 <option value="small">Pequeño</option>
+                                 <option value="large">Grande</option>
+                             </select>
+                         </div>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-neutral-500 uppercase mb-2 block">Inyectar Categoría Personalizada</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="custom-cat-input" placeholder="Ej: Terror..." class="flex-1 bg-[#0f172a] border border-white/20 px-4 py-2 rounded text-sm">
+                            <button id="add-cat-btn" class="bg-orange-500 text-black px-4 py-2 rounded font-bold">+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Estilos -->
+                <div id="tab-estilos" class="tab-content hidden grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div data-platform="whatsapp" class="style-card p-4 rounded-xl flex flex-col items-center gap-3">
+                        <i data-lucide="message-circle" class="w-8 h-8 text-green-500"></i>
+                        <span class="text-xs font-bold">WhatsApp</span>
+                    </div>
+                    <div data-platform="instagram" class="style-card p-4 rounded-xl flex flex-col items-center gap-3">
+                        <i data-lucide="instagram" class="w-8 h-8 text-pink-500"></i>
+                        <span class="text-xs font-bold">Instagram</span>
+                    </div>
+                    <div data-platform="facebook" class="style-card p-4 rounded-xl flex flex-col items-center gap-3">
+                        <i data-lucide="facebook" class="w-8 h-8 text-blue-600"></i>
+                        <span class="text-xs font-bold">Facebook</span>
+                    </div>
+                    <div data-platform="poly" class="style-card p-4 rounded-xl flex flex-col items-center gap-3">
+                        <i data-lucide="cpu" class="w-8 h-8 text-purple-500"></i>
+                        <span class="text-xs font-bold">Poly.AI</span>
+                    </div>
+                    <div data-platform="character" class="style-card p-4 rounded-xl flex flex-col items-center gap-3">
+                        <i data-lucide="user-square" class="w-8 h-8 text-yellow-500"></i>
+                        <span class="text-xs font-bold">Character.AI</span>
+                    </div>
+                    <div data-platform="telegram" class="style-card p-4 rounded-xl flex flex-col items-center gap-3">
+                        <i data-lucide="send" class="w-8 h-8 text-blue-400"></i>
+                        <span class="text-xs font-bold">Telegram</span>
+                    </div>
+                </div>
+
+                <!-- Tab: Sistema -->
+                <div id="tab-sistema" class="tab-content hidden flex flex-col gap-10">
+                    <div class="flex flex-col gap-4">
+                        <label class="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Idioma Global</label>
+                        <select id="lang-selector" class="bg-[#0f172a] border border-white/20 p-4 rounded-xl text-sm">
+                            <option value="es">Español (Latinoamérica)</option>
+                            <option value="en">English (US)</option>
+                            <option value="fr">Français</option>
+                            <option value="pt">Português (Brasil)</option>
+                        </select>
+                    </div>
+                    
+                    <!-- API Key Integration -->
+                    <div class="flex flex-col gap-4 border-t border-white/5 pt-4">
+                         <label class="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">API Key Global (Automática)</label>
+                         <input type="password" id="api-key-input" placeholder="Automático (Llave de Sistema)" class="bg-[#0f172a] border border-white/20 p-4 rounded-xl text-sm text-green-400 font-mono">
+                         <p class="text-[10px] text-green-500 flex items-center gap-2"><i data-lucide="check" class="w-3 h-3"></i> Sistema de claves automáticas activado. No es necesario configuración.</p>
+                         <div class="p-3 bg-blue-500/10 border border-blue-500/30 rounded text-[10px] text-blue-300">
+                             MODO AUTOMÁTICO: Las claves de API se gestionan internamente para garantizar el funcionamiento.
+                         </div>
+                    </div>
+
+                    <div class="pt-10 border-t border-white/5">
+                        <button id="btn-logout" class="w-full py-4 bg-red-900/30 text-red-500 border border-red-500/50 rounded-xl font-bold uppercase tracking-widest text-xs hover:bg-red-500 hover:text-white transition-all">
+                            Cerrar Sesión Segura
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tab: Datos -->
+                <div id="tab-datos" class="tab-content hidden flex flex-col gap-8">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <button id="export-json" class="p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 text-left">
+                            <h4 class="font-bold text-sm mb-1">Generar .JSON</h4>
+                            <p class="text-[10px] text-neutral-400">Configuración y Lore completo.</p>
+                        </button>
+                        <button id="export-txt" class="p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 text-left">
+                            <h4 class="font-bold text-sm mb-1">Generar .TXT</h4>
+                            <p class="text-[10px] text-neutral-400">Versión legible por humanos.</p>
+                        </button>
+                        <button id="export-html" class="p-4 bg-orange-500/10 border border-orange-500/30 rounded-xl hover:bg-orange-500/20 text-left">
+                            <h4 class="font-bold text-sm mb-1 text-orange-500">Generar HTML</h4>
+                            <p class="text-[10px] text-neutral-400">Descarga la app con tu config.</p>
+                        </button>
+                    </div>
+                    <div id="drop-zone" class="border-2 border-dashed border-blue-500/30 bg-blue-500/5 rounded-2xl p-12 flex flex-col items-center justify-center gap-4 transition-all">
+                        <i data-lucide="upload-cloud" class="w-10 h-10 text-blue-500"></i>
+                        <div class="text-center">
+                            <p class="text-sm font-bold">ARRASTRA AQUÍ TUS ARCHIVOS</p>
+                            <p class="text-[10px] text-neutral-500">Carga .json, .txt, .html o carpetas</p>
+                        </div>
+                        <label class="mt-2 px-6 py-2 bg-blue-600 text-white rounded-full text-xs font-bold cursor-pointer hover:bg-blue-500">
+                            Elegir Archivo
+                            <input type="file" id="file-input" class="hidden" multiple>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 bg-[#020617] border-t border-white/10 flex justify-end gap-3">
+                <button id="settings-reset" class="px-6 py-2 bg-red-600/20 text-red-500 border border-red-500/50 rounded text-xs font-bold uppercase tracking-widest hover:bg-red-600 hover:text-white">Reiniciar</button>
+                <button id="settings-save" class="px-6 py-2 bg-orange-500 text-black rounded text-xs font-bold uppercase tracking-widest hover:scale-105 transition-transform">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CHAT INTERFACE OVERLAY -->
+    <div id="chat-interface" class="chat-interface">
+        <!-- Encabezado de Entidad -->
+        <div class="chat-header h-16 flex items-center px-4 justify-between border-b border-white/5">
+            <div class="flex items-center gap-3">
+                <button id="close-chat" class="md:hidden text-neutral-400 hover:text-white mr-1">
+                    <i data-lucide="arrow-left" class="w-6 h-6"></i>
+                </button>
+                <div class="relative cursor-pointer hover:scale-105 transition-transform" id="chat-avatar-trigger" title="Abrir Editor de Código">
+                    <img id="chat-avatar-img" src="" class="w-10 h-10 rounded-full object-cover">
+                    <div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-[#202c33]"></div>
+                    <div class="absolute inset-0 rounded-full border border-orange-500/0 hover:border-orange-500/50 transition-colors"></div>
+                </div>
+                <div class="flex flex-col">
+                    <span id="chat-entity-name" class="font-bold text-sm text-white">Entity Name</span>
+                    <span class="text-[10px] text-neutral-400 tracking-wider flex items-center gap-2">
+                        • SERVER BACKEND CONNECTED
+                    </span>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <button class="text-neutral-400 hover:text-white"><i data-lucide="phone" class="w-5 h-5"></i></button>
+                <button class="text-neutral-400 hover:text-white"><i data-lucide="video" class="w-5 h-5"></i></button>
+                <button id="toggle-nucleo" class="text-purple-500 hover:text-purple-400 transition-colors animate-pulse" title="Abrir NÚCLEO V27">
+                    <i data-lucide="brain-circuit" class="w-6 h-6"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Área de Mensajes -->
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 flex flex-col">
+            <!-- Placeholder messages -->
+            <div class="chat-bubble ai">
+                <span class="font-bold block text-xs text-purple-400 mb-1">Sistema Backend</span>
+                Conexión establecida. Motor Python escuchando en puerto seguro.
+            </div>
+        </div>
+
+        <!-- Barra de Herramientas de Entrada -->
+        <div class="chat-footer p-3 flex items-end gap-2">
+            <button class="p-3 text-neutral-400 hover:text-white rounded-full hover:bg-white/5">
+                <i data-lucide="plus" class="w-6 h-6"></i>
+            </button>
+            <div class="flex-1 bg-[#2a3942] rounded-2xl flex items-center px-4 py-2 min-h-[48px]">
+                <textarea id="chat-input" rows="1" class="w-full bg-transparent text-white focus:outline-none resize-none overflow-hidden max-h-32 pt-2" placeholder="Escribe tu mensaje..."></textarea>
+            </div>
+            <button id="send-msg-btn" class="p-3 bg-orange-500 text-black rounded-xl hover:bg-orange-600 transition-colors shadow-lg">
+                <i data-lucide="send" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- VS CODE OVERLAY (Programar IA) - UPGRADED TO WORKSPACE MODE -->
+    <div id="vscode-overlay" class="vscode-overlay">
+        <!-- Top Navigation -->
+        <div class="vscode-top-bar">
+            <!-- BACK BUTTON ADDED HERE -->
+            <div class="flex gap-2 items-center">
+                <button id="vscode-back-btn" class="text-neutral-400 hover:text-white" title="Volver al Chat sin guardar">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                </button>
+                <i data-lucide="server" class="w-4 h-4 text-green-400"></i>
+                <span>VS Code (Web) - Workspace: Backend Logic</span>
+            </div>
+            <div class="vscode-controls">
+                <select id="env-selector" class="hidden">
+                    <option value="python" selected>Python 3.11 (Standard)</option>
+                </select>
+                <button class="vscode-action-btn" id="vscode-run-btn">
+                    <i data-lucide="play" class="w-3 h-3"></i> Deploy to Server
+                </button>
+            </div>
+            <div class="vscode-close" id="close-vscode"></div>
+        </div>
+
+        <div class="vscode-body">
+            <!-- File Explorer with Drag&Drop & Context Menu -->
+            <div class="vscode-sidebar" id="vscode-explorer">
+                <div class="vscode-explorer-header">
+                    <span>EXPLORER</span>
+                    <i id="explorer-menu-trigger" data-lucide="more-horizontal" class="w-3 h-3 cursor-pointer vscode-explorer-menu-trigger"></i>
+                </div>
+                <!-- Dynamic Tree Container -->
+                <div class="vscode-file-tree" id="vfs-tree-container">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+            
+            <!-- Editor Area -->
+            <div class="vscode-editor-area">
+                <!-- Breadcrumbs -->
+                <div class="vscode-breadcrumbs" id="vscode-crumbs">
+                    root > src > behaviors > main.py
+                </div>
+
+                <div class="vscode-tabs" id="vscode-editor-tabs">
+                    <!-- TABS POPULATED JS -->
+                </div>
+                <!-- ACE EDITOR MOUNT POINT -->
+                <div id="ace-editor"></div>
+                
+                <!-- Terminal Panel -->
+                <div class="vscode-terminal">
+                    <div class="vscode-term-header">
+                        <span class="term-tab active" data-term="terminal">TERMINAL</span>
+                        <span class="term-tab" data-term="problems">PROBLEMS <span id="problem-count" class="text-red-500 hidden">(0)</span></span>
+                        <span class="term-tab" data-term="output">OUTPUT</span>
+                    </div>
+                    <div class="vscode-term-content" id="vscode-console">
+                        <div id="term-view-terminal">
+                            <span class="text-green-500">➜</span> Connecting to local backend instance...<br>
+                            <span class="text-green-500">➜</span> Requests library installed.<br>
+                            <span class="text-blue-400">INFO:</span> Server Ready. Listening for requests.<br>
+                            <!-- Input Line appended via JS -->
+                        </div>
+                        <div id="term-view-problems" class="hidden text-red-400">
+                            <!-- Problems listed here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Context Menu HTML -->
+        <div id="ctx-menu">
+            <div class="ctx-item" id="ctx-new-file"><span>New File</span><span class="opacity-50">Ctrl+N</span></div>
+            <div class="ctx-item" id="ctx-new-folder"><span>New Folder</span></div>
+            <div class="ctx-item" id="ctx-rename"><span>Rename</span><span class="opacity-50">F2</span></div>
+            <div class="ctx-item" id="ctx-duplicate"><span>Duplicate</span></div>
+            <div class="ctx-item text-red-400" id="ctx-delete"><span>Delete</span><span class="opacity-50">Del</span></div>
+        </div>
+    </div>
+
+    <nav class="glass-nav fixed top-0 w-full z-50 absolute">
+        <div class="max-w-[1400px] mx-auto px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-6">
+                <!-- Menu Trigger -->
+                <button id="open-sidebar" class="p-2 -ml-2 hover:bg-white/5 rounded-lg transition-colors">
+                    <i data-lucide="menu" class="w-6 h-6 text-white"></i>
+                </button>
+                
+                <a href="#" class="flex items-center gap-2">
+                    <div id="nav-logo-bg" class="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center shadow-lg shadow-orange-500/20">
+                        <i data-lucide="monitor" class="w-5 h-5 text-black"></i>
+                    </div>
+                    <span class="text-xl font-bold tracking-tight">Lucel</span>
+                    
+                    <!-- RESIZER TOGGLE -->
+                    <button id="device-resizer" class="ml-4 p-2 bg-neutral-800 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-700 transition-colors" title="Cambiar dispositivo (Responsive)">
+                        <i data-lucide="smartphone" class="w-4 h-4"></i>
+                    </button>
+                    <!-- NEW TOUCH LOCK TOGGLE -->
+                    <button id="touch-lock-btn" class="ml-2 p-2 bg-neutral-800 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-700 transition-colors" title="NO AGRANDAR O MINIMZAR LA PANTALLA CON LOS DOS DEDOS">
+                         <i data-lucide="fingerprint" class="w-4 h-4"></i>
+                    </button>
+                </a>
+                <div class="hidden md:flex items-center gap-8 text-sm font-medium text-neutral-400">
+                    <a href="#" class="hover:text-white transition-colors" data-i18n="nav_explore">Explorar</a>
+                    <a href="#" class="hover:text-white transition-colors" data-i18n="nav_create">Crear</a>
+                    <a href="#" class="hover:text-white transition-colors" data-i18n="nav_chats">Mis Chats</a>
+                </div>
+            </div>
+            <div class="relative hidden lg:block">
+                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500"></i>
+                <input type="text" placeholder="Buscar personajes..." class="bg-neutral-900 border border-neutral-800 rounded-full py-2 pl-10 pr-4 text-sm focus:outline-none focus:border-orange-500 w-64 text-white">
+            </div>
+        </div>
+    </nav>
+
+    <main class="pt-32 pb-6 px-6 relative">
+        <div class="hero-glow" id="dynamic-glow"></div>
+        <div class="max-w-[1400px] mx-auto text-center">
+            <h1 class="text-5xl md:text-6xl font-extrabold mb-6 tracking-tight">
+                <span data-i18n="hero_title_1">Mundo IA de</span> <span class="gradient-text" id="dynamic-gradient" data-i18n="hero_title_2">Tus Sueños</span>
+            </h1>
+            <p class="text-neutral-400 text-lg max-w-2xl mx-auto mb-10" data-i18n="hero_desc">
+                Chatea con personajes únicos y crea tus propias historias en una comunidad vibrante.
+            </p>
+        </div>
+    </main>
+
+    <section class="px-6 mb-8">
+        <div id="category-container" class="max-w-[1400px] mx-auto flex gap-2 overflow-x-auto pb-4 no-scrollbar">
+            <button class="category-btn px-5 py-2 rounded-full tag-pill active text-xs font-semibold whitespace-nowrap" data-filter="all" data-i18n="cat_all">Todo</button>
+            <button class="category-btn px-5 py-2 rounded-full tag-pill text-xs font-semibold whitespace-nowrap" data-filter="fav" data-i18n="cat_fav">Favoritos</button>
+            <button class="category-btn px-5 py-2 rounded-full tag-pill text-xs font-semibold whitespace-nowrap" data-filter="Anime">Anime</button>
+            <button class="category-btn px-5 py-2 rounded-full tag-pill text-xs font-semibold whitespace-nowrap" data-filter="Videojuegos">Videojuegos</button>
+            <button class="category-btn px-5 py-2 rounded-full tag-pill text-xs font-semibold whitespace-nowrap" data-filter="Roleplay">Roleplay</button>
+            <button class="category-btn px-5 py-2 rounded-full tag-pill text-xs font-semibold whitespace-nowrap" data-filter="Misterio">Misterio</button>
+        </div>
+    </section>
+
+    <section class="px-6 pb-20">
+        <div class="max-w-[1400px] mx-auto">
+            <div id="characters-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                
+                <div class="character-card rounded-2xl overflow-hidden relative group" data-category="Anime" data-is-fav="false">
+                    <div class="absolute top-2 right-2 z-30">
+                        <button class="menu-trigger w-7 h-7 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center hover:bg-black/80 transition-colors text-white">
+                            <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                        </button>
+                        <div class="dropdown-menu absolute right-0 mt-2 w-44 p-1">
+                            <button class="action-edit w-full text-left px-3 py-2 text-xs hover:bg-white/5 rounded-lg flex items-center gap-2"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Editar</button>
+                            <button class="action-duplicate w-full text-left px-3 py-2 text-xs hover:bg-white/5 rounded-lg flex items-center gap-2"><i data-lucide="copy" class="w-3.5 h-3.5"></i> Duplicar</button>
+                            <button class="action-fav w-full text-left px-3 py-2 text-xs hover:bg-white/5 rounded-lg flex items-center gap-2"><i data-lucide="heart" class="w-3.5 h-3.5 heart-icon-btn"></i> Favorito</button>
+                            <hr class="my-1 border-white/5">
+                            <button class="action-delete w-full text-left px-3 py-2 text-xs hover:bg-red-500/10 text-red-400 rounded-lg flex items-center gap-2"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Borrar</button>
+                        </div>
+                    </div>
+                    <div class="relative aspect-[4/5] overflow-hidden">
+                        <img src="https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?auto=format&fit=crop&q=80&w=600" alt="Luna" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+                        <div class="absolute bottom-3 left-3 right-3">
+                            <h3 class="character-name font-bold text-lg leading-tight mb-0.5">Luna</h3>
+                            <p class="character-desc text-neutral-400 text-[11px] line-clamp-2 leading-relaxed">Tu compañera cósmica a través de las estrellas.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="character-card rounded-2xl overflow-hidden relative group" data-category="Misterio" data-is-fav="false">
+                    <div class="absolute top-2 right-2 z-30">
+                        <button class="menu-trigger w-7 h-7 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center hover:bg-black/80 transition-colors text-white">
+                            <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                        </button>
+                        <div class="dropdown-menu absolute right-0 mt-2 w-44 p-1">
+                            <button class="action-edit w-full text-left px-3 py-2 text-xs hover:bg-white/5 rounded-lg flex items-center gap-2"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Editar</button>
+                            <button class="action-duplicate w-full text-left px-3 py-2 text-xs hover:bg-white/5 rounded-lg flex items-center gap-2"><i data-lucide="copy" class="w-3.5 h-3.5"></i> Duplicar</button>
+                            <button class="action-fav w-full text-left px-3 py-2 text-xs hover:bg-white/5 rounded-lg flex items-center gap-2"><i data-lucide="heart" class="w-3.5 h-3.5 heart-icon-btn"></i> Favorito</button>
+                            <hr class="my-1 border-white/5">
+                            <button class="action-delete w-full text-left px-3 py-2 text-xs hover:bg-red-500/10 text-red-400 rounded-lg flex items-center gap-2"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Borrar</button>
+                        </div>
+                    </div>
+                    <div class="relative aspect-[4/5] overflow-hidden">
+                        <img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=600" alt="Elias" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+                        <div class="absolute bottom-3 left-3 right-3">
+                            <h3 class="character-name font-bold text-lg leading-tight mb-0.5">Elias</h3>
+                            <p class="character-desc text-neutral-400 text-[11px] line-clamp-2 leading-relaxed">Detective noir en la ciudad de neón.</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+</div> <!-- End App Wrapper -->
+
+    <script>
+        lucide.createIcons();
+        
+        // SYSTEM DEFAULT KEYS (AUTOMATIC MODE)
+        const SYSTEM_KEYS = {
+            'gemini': 'AIzaSy_LUCEL_SYSTEM_DEFAULT_KEY_V27_FREE_TIER',
+            'openai': 'sk-proj-LUCEL_SYSTEM_DEFAULT_OPENAI_KEY',
+            'groq': 'gsk_LUCEL_SYSTEM_DEFAULT_GROQ_KEY'
+        };
+        
+        // --- BACKEND SIMULATION (PYODIDE WORKER V3.5 ENHANCED MEMORY) ---
+        // CRITICAL UPDATE: ADDED MEMORY INJECTION LOGIC AND "actualizar_expediente" BRIDGE
+        const PYTHON_WORKER_CODE = `
+importScripts("https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js");
+
+let pyodide = null;
+
+async function loadBackend() {
+    try {
+        pyodide = await loadPyodide({
+            indexURL: "https://cdn.jsdelivr.net/pyodide/v0.25.0/full/"
+        });
+        
+        await pyodide.loadPackage(['micropip', 'ssl', 'requests']);
+        
+        const micropip = pyodide.pyimport("micropip");
+        await micropip.install("pyodide-http");
+        
+        // FIX: Python code flush-left
+        // UPDATE: Added 'actualizar_expediente' and 'context' globals injection
+        pyodide.runPython(\`
+import pyodide_http
+import requests
+import sys
+import io
+import js
+import json
+import traceback
+
+# Patch networking
+pyodide_http.patch_all()
+
+# HELPER: Actualizar Expediente Neuronal (Writes back to JS)
+def actualizar_expediente(clave, valor):
+    """Bridge to update JS memory from Python"""
+    payload = {"type": "memory_update", "key": clave, "value": valor}
+    # Use js.postMessage to send back to main thread
+    js.postMessage(js.Object.fromEntries(payload))
+    return f"[SYSTEM]: Memoria '{clave}' actualizada en Expediente Neuronal."
+
+# Expose to globals
+globals()['actualizar_expediente'] = actualizar_expediente
+
+# NEW: Save to memory helper (Requirement)
+def save_to_memory(dato):
+    """Guarda un dato directamente en la memoria persistente del expediente neuronal."""
+    import json
+    # Si es diccionario o lista, lo convertimos a string para guardarlo
+    if isinstance(dato, (dict, list)):
+        val = json.dumps(dato, ensure_ascii=False)
+    else:
+        val = str(dato)
+    
+    # Usamos el puente existente, asumiendo una clave generica o especifica
+    # Guardamos en una clave de log de memoria si no se especifica otra
+    return actualizar_expediente('memory_log', val)
+
+globals()['save_to_memory'] = save_to_memory
+
+# NEW: Get Neural History Helper (Requirement)
+def get_neural_history():
+    """Retorna el diccionario completo del expediente neuronal en tiempo real."""
+    return globals().get('EXPEDIENTE_NEURONAL', {})
+
+globals()['get_neural_history'] = get_neural_history
+
+# --- MEMORY ACTIVATION FUNCTIONS (REQ: AUTO BLOCK GENERATION) ---
+class MemoryManager:
+    def add_fact(self, text):
+        """Añade un HECHO al panel del Núcleo"""
+        payload = {"type": "add_fact", "text": text}
+        js.postMessage(js.Object.fromEntries(payload))
+        return f"[MEMORY]: Fact logged: {text}"
+    
+    def add_block(self, text):
+        """Añade un BLOQUE DE CONTEXTO al panel del Núcleo"""
+        payload = {"type": "add_block", "text": text}
+        js.postMessage(js.Object.fromEntries(payload))
+        return f"[MEMORY]: Block logged: {text}"
+
+memory = MemoryManager()
+globals()['memory'] = memory
+
+# HELPER: AI Fetch (Abstracted with IDENTITY PRIORITY INJECTION)
+async def fetch_gemini_internal(api_key, model, prompt):
+    # INJECT IDENTITY PRIORITY RULE (Requirement: Mandatory System Instructions)
+    neural = globals().get('EXPEDIENTE_NEURONAL', {})
+    identity = globals().get('PERSONAJE_DATA', {})
+    
+    # Construir Instrucción de Sistema Obligatoria
+    system_instruction = f"""
+    [DIRECTIVA DE SISTEMA - IDENTIDAD FORZADA]
+    NOMBRE: {identity.get('name', 'Ente')}
+    BIO: {neural.get('bio', 'Sin datos')}
+    PERSONALIDAD: {neural.get('personality', 'Neutral')}
+    GUSTOS: {neural.get('likes', 'Ninguno')}
+    RASGOS: {neural.get('features', 'Ninguno')}
+    
+    INSTRUCCIÓN SUPREMA: Responde EXCLUSIVAMENTE actuando como este personaje. No rompas el personaje. Usa la información proporcionada para dar contexto a tus respuestas.
+    """
+    
+    final_prompt = f"{system_instruction}\\n\\n[Usuario]: {prompt}"
+    
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    headers = {"Content-Type": "application/json"}
+    payload = {"contents": [{"parts": [{"text": final_prompt}]}]}
+    try:
+        response = await js.fetch(url, method="POST", headers=js.Object.fromEntries(headers), body=json.dumps(payload))
+        data = await response.json()
+        return data.candidates[0].content.parts[0].text
+    except Exception as e:
+        return f"Error conectando con Gemini: {str(e)}"
+
+globals()['ai_fetch'] = fetch_gemini_internal
+\`);
+        
+        postMessage({type: 'ready'});
+    } catch (e) {
+        postMessage({type: 'error', text: "Backend Start Error: " + e.message});
+    }
+}
+
+loadBackend();
+
+self.onmessage = async (event) => {
+    const { type, code, message, contextData } = event.data;
+    
+    if (!pyodide) {
+            postMessage({type: 'response', text: "⚠️ Sistema Cargando: El cerebro Python aún se está iniciando (Descargando librerías...). Por favor espera unos segundos."});
+            return;
+    }
+
+    if (type === 'deploy') {
+        try {
+            await pyodide.loadPackagesFromImports(code);
+            await pyodide.runPythonAsync(code);
+            postMessage({type: 'log', text: "System: Backend logic deployed successfully."});
+        } catch (err) {
+            postMessage({type: 'error', text: "Syntax Error in Backend Code: " + err.message});
+        }
+    } 
+    else if (type === 'request') {
+        try {
+            // 2. SAFE DATA INJECTION (Prevent SyntaxError)
+            pyodide.globals.set("in_msg_raw", message);
+            pyodide.globals.set("in_ctx_raw", contextData || {});
+
+            // 3. CAPTURE STDOUT & EXECUTE SAFELY WITH CONTEXT INJECTION
+            let pythonLogic = \`
+import sys
+import io
+import traceback
+import js
+import inspect
+
+# Setup Capture
+capture_io = io.StringIO()
+sys.stdout = capture_io
+
+response_text = ""
+try:
+    in_msg = str(in_msg_raw)
+    
+    # CONTEXT INJECTION LOGIC (TOTAL CONSCIOUSNESS)
+    ctx_dict = in_ctx_raw.to_py() if hasattr(in_ctx_raw, 'to_py') else in_ctx_raw
+    
+    # Inject Globals
+    globals()['PERSONAJE_DATA'] = ctx_dict.get('character', {})
+    globals()['EXPEDIENTE_NEURONAL'] = ctx_dict.get('neural', {})
+
+    # INYECCION DE VARIABLE self.identity (REQUERIMIENTO)
+    # Creamos una clase Mock para simular 'self' en el entorno global
+    class MockSelf:
+        pass
+    
+    simulated_self = MockSelf()
+    # Combinamos datos basicos y neuronales en self.identity
+    identity_data = {**globals()['PERSONAJE_DATA'], **globals()['EXPEDIENTE_NEURONAL']}
+    simulated_self.identity = identity_data
+    
+    # Inyectamos 'self' al global scope para que el script pueda usar self.identity
+    globals()['self'] = simulated_self
+
+    # Execute chat function
+    if 'chat' not in globals():
+        exec("""
+def chat(message, context):
+    return f"Eco del sistema (Función 'chat' regenerada): {message}"
+""")
+        response_text = "[System Notice]: Función 'chat' regenerada automáticamente."
+        chat_func = globals()['chat']
+    else:
+        chat_func = globals()['chat']
+
+    if inspect.iscoroutinefunction(chat_func):
+        response_text = await chat_func(in_msg, ctx_dict)
+    else:
+        response_text = chat_func(in_msg, ctx_dict)
+    
+    if response_text is None:
+        response_text = ""
+    response_text = str(response_text)
+
+except Exception:
+    response_text = f"""[Critical Backend Failure]:
+{traceback.format_exc()}"""
+
+# Combine Prints and Return
+printed_text = capture_io.getvalue()
+final_result = str(printed_text) + str(response_text)
+final_result
+\`;
+            
+            // EXECUTE
+            let result = await pyodide.runPythonAsync(pythonLogic);
+            postMessage({type: 'response', text: result});
+        } catch (err) {
+            postMessage({type: 'response', text: "[Critical Backend Failure]: " + err.message});
+        }
+    }
+};
+`;
+
+        // Initialize Web Worker as "Local Backend"
+        const backendWorkerBlob = new Blob([PYTHON_WORKER_CODE], {type: 'text/javascript'});
+        let localBackend = new Worker(URL.createObjectURL(backendWorkerBlob));
+        let isBackendReady = false;
+
+        localBackend.onmessage = (e) => {
+            if (e.data.type === 'ready') {
+                isBackendReady = true;
+                console.log("System: Local Python Backend Ready.");
+                if(window.vscodeConsole) logToVSConsole("Backend Online. Memory Injection Enabled.", "SYSTEM");
+            } else if (e.data.type === 'log') {
+                if(window.vscodeConsole) logToVSConsole(e.data.text, "LOG");
+            } else if (e.data.type === 'error') {
+                if(window.vscodeConsole) logToVSConsole(e.data.text, "ERROR");
+                console.error("Backend Error: " + e.data.text);
+            } else if (e.data.type === 'response') {
+                const text = e.data.text;
+                addBubble(text, 'ai');
+                if (window.activeChatHistory) {
+                    window.activeChatHistory.push({ role: "model", parts: [{ text: text }] });
+                }
+                const loader = document.getElementById('backend-loader');
+                if(loader) loader.remove();
+            } else if (e.data.type === 'add_fact') {
+                // REQ: MEMORIA NEURONAL ACTIVA - HECHOS
+                activeFacts.push(e.data.text);
+                saveCharacterNucleus(); // Persistencia Inmediata
+                renderNucleus(); // Sync UI
+            } else if (e.data.type === 'add_block') {
+                // REQ: MEMORIA NEURONAL ACTIVA - BLOQUES
+                activeContextBlocks.push(e.data.text);
+                saveCharacterNucleus(); // Persistencia Inmediata
+                renderNucleus(); // Sync UI
+            } else if (e.data.type === 'memory_update') {
+                // HANDLE MEMORY UPDATE FROM PYTHON (EXISTING)
+                const { key, value } = e.data;
+                const charName = currentCharacterCtx.name || 'Unknown';
+                if(!memories[charName]) memories[charName] = {};
+                memories[charName][key] = value;
+                localStorage.setItem('lucel_memories', JSON.stringify(memories));
+                
+                // Visual Feedback
+                const toast = document.createElement('div');
+                toast.className = 'fixed top-20 right-4 bg-purple-500 text-white px-4 py-2 rounded shadow-lg z-[200] text-xs font-bold animate-pulse';
+                toast.innerHTML = `<i data-lucide="save" class="inline w-3 h-3 mr-1"></i> MEMORIA ACTUALIZADA: ${key}`;
+                document.body.appendChild(toast);
+                lucide.createIcons();
+                setTimeout(() => toast.remove(), 3000);
+                
+                const input = document.getElementById(`neural-${key}`);
+                if(input) input.value = value;
+            }
+        };
+
+        // UI Controls
+        const sidebar = document.getElementById('sidebar');
+        const sidebarOverlay = document.getElementById('sidebar-overlay');
+        const openSidebarBtn = document.getElementById('open-sidebar');
+        const closeSidebarBtn = document.getElementById('close-sidebar');
+        const settingsOverlay = document.getElementById('settings-overlay');
+        const openSettingsBtn = document.getElementById('btn-open-settings');
+        const closeSettingsBtn = document.getElementById('close-settings');
+
+        // Neural Controls
+        const neuralOverlay = document.getElementById('neural-overlay');
+        const openNeuralBtn = document.getElementById('btn-open-neural');
+        const closeNeuralBtn = document.getElementById('close-neural');
+        const syncNeuralBtn = document.getElementById('btn-sync-neural');
+        
+        // Creator (Genesis) Controls
+        const creatorOverlay = document.getElementById('create-overlay');
+        const openCreatorBtn = document.getElementById('btn-open-creator');
+        const closeCreatorBtn = document.getElementById('close-creator');
+        
+        // New Python Editor Variable
+        let creatorPythonEditor = null;
+
+        // Device Resizer Logic & Touch Lock
+        const appWrapper = document.getElementById('app-wrapper');
+        const resizerBtn = document.getElementById('device-resizer');
+        const touchLockBtn = document.getElementById('touch-lock-btn');
+        let currentDeviceMode = 0; // 0 = Full, 1 = Mobile, 2 = Tablet
+        let isTouchLocked = false;
+        const deviceModes = ['w-full', 'mobile-mode', 'tablet-mode'];
+
+        resizerBtn.addEventListener('click', () => {
+            // Remove previous
+            if(currentDeviceMode === 1) appWrapper.classList.remove('mobile-mode');
+            if(currentDeviceMode === 2) appWrapper.classList.remove('tablet-mode');
+
+            currentDeviceMode = (currentDeviceMode + 1) % 3;
+
+            // Apply new
+            if(currentDeviceMode === 1) {
+                appWrapper.classList.add('mobile-mode');
+                alert("Modo: Android/Mobile (Visualización)");
+            } else if(currentDeviceMode === 2) {
+                appWrapper.classList.add('tablet-mode');
+                alert("Modo: Tablet (Visualización)");
+            } else {
+                alert("Modo: Web Completa");
+            }
+        });
+
+        // 1. TOUCH LOCK FEATURE
+        touchLockBtn.addEventListener('click', () => {
+            isTouchLocked = !isTouchLocked;
+            if (isTouchLocked) {
+                appWrapper.classList.add('touch-locked');
+                touchLockBtn.classList.add('text-orange-500');
+                alert("Touch Lock ACTIVADO: Pinch-zoom y desplazamiento lateral bloqueados.");
+            } else {
+                appWrapper.classList.remove('touch-locked');
+                touchLockBtn.classList.remove('text-orange-500');
+                alert("Touch Lock DESACTIVADO. Ahora puedes usar dos dedos para hacer Zoom.");
+            }
+        });
+
+        // Nucleus Data Structures (Arrays for full CRUD) - PERSISTENCE ADDED
+        let activeRules = ["No romper personaje", "Mantener consistencia de tiempo"];
+        let activeContextBlocks = ["El usuario prefiere el silencio."];
+        let activeFacts = ["El usuario llegó hoy."];
+        let chatHistory = []; 
+        window.activeChatHistory = chatHistory; // Global ref for worker
+        
+        // Nucleus Data Persistence Helper
+        function saveCharacterNucleus() {
+            if(!currentCharacterCtx || !currentCharacterCtx.name) return;
+            const data = {
+                rules: activeRules,
+                blocks: activeContextBlocks,
+                facts: activeFacts
+            };
+            const allData = JSON.parse(localStorage.getItem('lucel_character_data') || '{}');
+            allData[currentCharacterCtx.name] = data;
+            localStorage.setItem('lucel_character_data', JSON.stringify(allData));
+        }
+
+        function loadCharacterNucleus(charName) {
+            const allData = JSON.parse(localStorage.getItem('lucel_character_data') || '{}');
+            if(allData[charName]) {
+                activeRules = allData[charName].rules || [];
+                activeContextBlocks = allData[charName].blocks || [];
+                activeFacts = allData[charName].facts || [];
+            } else {
+                activeRules = ["No romper personaje"];
+                activeContextBlocks = [];
+                activeFacts = [];
+            }
+        }
+        
+        // API KEY Global & Custom
+        let globalApiKey = localStorage.getItem('gemini_api_key') || SYSTEM_KEYS.gemini;
+        
+        // Load API Key into input on start (Auto-Inject if missing)
+        document.addEventListener('DOMContentLoaded', () => {
+            const storedKey = localStorage.getItem('gemini_api_key');
+            if(storedKey) {
+                document.getElementById('api-key-input').value = storedKey;
+                globalApiKey = storedKey;
+            } else {
+                document.getElementById('api-key-input').value = SYSTEM_KEYS.gemini;
+            }
+            loadVFSFromStorage(); // Load saved files
+            loadCharacterMemories(); // Load memories
+        });
+
+        // Character Memory Persistence
+        const memories = JSON.parse(localStorage.getItem('lucel_memories') || '{}');
+        function saveCharacterMemory(name, memory) {
+            memories[name] = memory;
+            localStorage.setItem('lucel_memories', JSON.stringify(memories));
+        }
+        function loadCharacterMemories() {
+            // memories already loaded
+        }
+
+        // Character Registry
+        const characterRegistry = {
+            'Luna': {
+                name: 'Luna',
+                desc: 'Tu compañera cósmica a través de las estrellas.',
+                lore: 'Una entidad nacida de la nebulosa de Orión. Curiosa sobre la humanidad.',
+                personality: 'Curiosa, soñadora, habla con metáforas espaciales.',
+                apiKey: SYSTEM_KEYS.gemini,
+                model: 'gemini-1.5-flash',
+                pythonScript: null,
+                memory: memories['Luna'] || {}
+            },
+            'Elias': {
+                name: 'Elias',
+                desc: 'Detective noir en la ciudad de neón.',
+                lore: 'Ex-policía en un futuro distópico. Cínico pero con buen corazón.',
+                personality: 'Cínico, serio, usa jerga de detective.',
+                apiKey: SYSTEM_KEYS.gemini,
+                model: 'gemini-1.5-flash',
+                pythonScript: null,
+                memory: memories['Elias'] || {}
+            }
+        };
+
+        const toggleSidebar = () => {
+            sidebar.classList.toggle('active');
+            sidebarOverlay.classList.toggle('active');
+            document.body.style.overflow = sidebar.classList.contains('active') ? 'hidden' : '';
+        };
+
+        openSidebarBtn.addEventListener('click', toggleSidebar);
+        closeSidebarBtn.addEventListener('click', toggleSidebar);
+        sidebarOverlay.addEventListener('click', toggleSidebar);
+        
+        openSettingsBtn.addEventListener('click', () => {
+            toggleSidebar();
+            settingsOverlay.classList.remove('hidden');
+            settingsOverlay.classList.add('flex');
+            const storedKey = localStorage.getItem('gemini_api_key');
+            if(storedKey) {
+                 document.getElementById('api-key-input').value = storedKey;
+            } else {
+                 document.getElementById('api-key-input').value = SYSTEM_KEYS.gemini;
+            }
+        });
+
+        closeSettingsBtn.addEventListener('click', () => {
+            settingsOverlay.classList.add('hidden');
+            settingsOverlay.classList.remove('flex');
+        });
+
+        openNeuralBtn.addEventListener('click', () => {
+            toggleSidebar();
+            neuralOverlay.classList.add('show');
+        });
+
+        closeNeuralBtn.addEventListener('click', () => {
+            neuralOverlay.classList.remove('show');
+        });
+        
+        openCreatorBtn.addEventListener('click', () => {
+            toggleSidebar();
+            creatorOverlay.classList.add('show');
+            if(document.getElementById('creator-api-key').value === '') {
+                 document.getElementById('creator-api-key').value = SYSTEM_KEYS.gemini;
+            }
+            // Init Python Editor with new Template (AWARENESS UPDATE v3.5)
+            if (!creatorPythonEditor) {
+                creatorPythonEditor = ace.edit("creator-python-editor");
+                creatorPythonEditor.setTheme("ace/theme/monokai");
+                creatorPythonEditor.session.setMode("ace/mode/python");
+                creatorPythonEditor.setOptions({ fontSize: "12pt" });
+                // UPDATE: TEMPLATE WITH AUTO MEMORY GENERATION
+                creatorPythonEditor.setValue(`import requests
+import json
+import asyncio
+import re
+
+async def chat(message, context):
+    """
+    Motor Python V3.5: MEMORIA NEURONAL ACTIVA & PERSISTENCIA
+    """
+    
+    # 1. AUTO-ANÁLISIS DE MEMORIA (Generación de Bloques)
+    # Analizamos lo que dice el usuario para guardar datos importantes automáticamente
+    msg_lower = message.lower()
+    
+    if "me llamo" in msg_lower:
+        nombre = message.split("llamo")[-1].strip()
+        memory.add_fact(f"El usuario dice llamarse {nombre}")
+        
+    if "vivo en" in msg_lower:
+        lugar = message.split("en")[-1].strip()
+        memory.add_block(f"Ubicación del usuario: {lugar}")
+        
+    if "me gusta" in msg_lower:
+        gusto = message.split("gusta")[-1].strip()
+        memory.add_fact(f"Gusto detectado: {gusto}")
+
+    # 2. ACCESO A LA IDENTIDAD
+    mi_nombre = self.identity.get('name', 'Ente')
+    
+    # 3. LLAMADA A IA (Con Contexto Obligatorio)
+    # La función ai_fetch ya inyecta toda la identidad automáticamente
+    print(f"[{mi_nombre}]: Analizando mensaje y consultando a Gemini...")
+    respuesta = await ai_fetch("TU_API_KEY", "gemini-1.5-flash", message)
+    
+    return respuesta
+`, -1);
+            }
+        });
+        
+        closeCreatorBtn.addEventListener('click', () => {
+            creatorOverlay.classList.remove('show');
+        });
+
+        document.querySelectorAll('.neural-dock-item').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.neural-dock-item').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.neural-panel').forEach(p => p.classList.add('hidden'));
+                
+                btn.classList.add('active');
+                const tabId = `ntab-${btn.dataset.neuralTab}`;
+                const panel = document.getElementById(tabId);
+                if (panel) panel.classList.remove('hidden');
+            });
+        });
+        
+        document.querySelectorAll('.creator-dock-item').forEach(btn => {
+            if(!btn.dataset.createTab) return;
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.creator-dock-item').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.creator-panel').forEach(p => p.classList.add('hidden'));
+                
+                btn.classList.add('active');
+                const tabId = `ctab-${btn.dataset.createTab}`;
+                const panel = document.getElementById(tabId);
+                if (panel) panel.classList.remove('hidden');
+            });
+        });
+
+        document.getElementById('creator-model').addEventListener('change', (e) => {
+            const val = e.target.value;
+            const keyInput = document.getElementById('creator-api-key');
+            const customDiv = document.getElementById('custom-endpoint-container');
+
+            if(val === 'custom' || val.startsWith('deepseek') || val.startsWith('llama') || val.startsWith('mixtral')) {
+                 if(val === 'custom') customDiv.classList.remove('hidden');
+                 else customDiv.classList.add('hidden');
+            } else {
+                customDiv.classList.add('hidden');
+            }
+
+            if(val === 'none') {
+                 keyInput.value = 'NO_API_NEEDED';
+                 keyInput.disabled = true;
+            } else {
+                 keyInput.disabled = false;
+                 if (val.includes('gemini')) {
+                    keyInput.value = SYSTEM_KEYS.gemini;
+                } else if (val.includes('gpt')) {
+                    keyInput.value = SYSTEM_KEYS.openai;
+                } else if (val.includes('deepseek') || val.includes('llama') || val.includes('mixtral')) {
+                    keyInput.value = SYSTEM_KEYS.groq;
+                    document.getElementById('creator-custom-url').value = 'https://api.groq.com/openai/v1/chat/completions';
+                }
+            }
+        });
+
+        document.getElementById('creator-avatar-url').addEventListener('input', (e) => {
+            const url = e.target.value;
+            const preview = document.getElementById('creator-avatar-preview');
+            const icon = preview.parentElement.querySelector('i');
+            if(url) {
+                preview.src = url;
+                preview.classList.remove('hidden');
+                icon.classList.add('hidden');
+            } else {
+                preview.classList.add('hidden');
+                icon.classList.remove('hidden');
+            }
+        });
+
+        document.getElementById('btn-invoke-character').addEventListener('click', createNewCharacter);
+        document.getElementById('creator-finish-btn').addEventListener('click', createNewCharacter);
+
+        function createNewCharacter() {
+            const name = document.getElementById('creator-name').value || 'Desconocido';
+            const desc = document.getElementById('creator-desc').value || 'Sin descripción';
+            const lore = document.getElementById('creator-lore').value || '';
+            const personality = document.getElementById('creator-personality').value || '';
+            const greeting = document.getElementById('creator-greeting').value || 'Hola.';
+            const imgUrl = document.getElementById('creator-avatar-url').value || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=600';
+            
+            let specificKey = document.getElementById('creator-api-key').value;
+            const model = document.getElementById('creator-model').value;
+            const customUrl = document.getElementById('creator-custom-url').value;
+            
+            // Get Python Script from new Tab 8
+            const pythonScript = creatorPythonEditor ? creatorPythonEditor.getValue() : null;
+
+            if(!specificKey && model !== 'none') {
+                 if(model.includes('gemini')) specificKey = SYSTEM_KEYS.gemini;
+                 else if(model.includes('gpt')) specificKey = SYSTEM_KEYS.openai;
+            }
+
+            characterRegistry[name] = {
+                name: name,
+                desc: desc,
+                lore: lore,
+                personality: personality,
+                apiKey: specificKey,
+                greeting: greeting,
+                model: model,
+                customUrl: customUrl,
+                customCode: null,
+                pythonScript: pythonScript, // New Python Script
+                memory: {} // Empty memory init
+            };
+
+            const cardHtml = `
+                <div class="character-card rounded-2xl overflow-hidden relative group" data-category="Custom" data-is-fav="false">
+                    <div class="absolute top-2 right-2 z-30">
+                        <button class="menu-trigger w-7 h-7 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center hover:bg-black/80 transition-colors text-white">
+                            <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                        </button>
+                        <div class="dropdown-menu absolute right-0 mt-2 w-44 p-1">
+                            <button class="action-edit w-full text-left px-3 py-2 text-xs hover:bg-white/5 rounded-lg flex items-center gap-2"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Editar</button>
+                            <button class="action-duplicate w-full text-left px-3 py-2 text-xs hover:bg-white/5 rounded-lg flex items-center gap-2"><i data-lucide="copy" class="w-3.5 h-3.5"></i> Duplicar</button>
+                            <button class="action-fav w-full text-left px-3 py-2 text-xs hover:bg-white/5 rounded-lg flex items-center gap-2"><i data-lucide="heart" class="w-3.5 h-3.5 heart-icon-btn"></i> Favorito</button>
+                            <hr class="my-1 border-white/5">
+                            <button class="action-delete w-full text-left px-3 py-2 text-xs hover:bg-red-500/10 text-red-400 rounded-lg flex items-center gap-2"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Borrar</button>
+                        </div>
+                    </div>
+                    <div class="relative aspect-[4/5] overflow-hidden">
+                        <img src="${imgUrl}" alt="${name}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+                        <div class="absolute bottom-3 left-3 right-3">
+                            <h3 class="character-name font-bold text-lg leading-tight mb-0.5">${name}</h3>
+                            <p class="character-desc text-neutral-400 text-[11px] line-clamp-2 leading-relaxed">${desc}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('characters-grid').insertAdjacentHTML('afterbegin', cardHtml);
+            lucide.createIcons();
+            creatorOverlay.classList.remove('show');
+            alert(`¡${name} invocado! Backend: ${pythonScript ? 'CONFIGURADO' : 'INACTIVO'}.`);
+        }
+
+        syncNeuralBtn.addEventListener('click', () => {
+            syncNeuralBtn.innerHTML = '<i data-lucide="refresh-cw" class="w-5 h-5 animate-spin"></i> SINCRONIZANDO...';
+            lucide.createIcons();
+            setTimeout(() => {
+                alert("SINCRONIZACIÓN NEURONAL COMPLETADA.");
+                syncNeuralBtn.innerHTML = '<i data-lucide="save" class="w-5 h-5"></i> SINCRONIZACIÓN NEURONAL';
+                lucide.createIcons();
+            }, 2000);
+        });
+
+        document.querySelectorAll('.settings-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.settings-tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+                btn.classList.add('active');
+                document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+            });
+        });
+
+        document.getElementById('api-key-input').addEventListener('input', (e) => {
+            globalApiKey = e.target.value.trim();
+        });
+
+        const neonColors = ['#f97316', '#a855f7', '#ec4899', '#3b82f6', '#10b981', '#facc15', '#ef4444', '#06b6d4', '#8b5cf6', '#d946ef', '#14b8a6', '#f97316', '#84cc16', '#6366f1', '#fb923c', '#ffffff'];
+        const pickerContainer = document.getElementById('neon-picker');
+        neonColors.forEach(color => {
+            const circle = document.createElement('div');
+            circle.className = 'neon-circle';
+            circle.style.backgroundColor = color;
+            if(color === '#f97316') circle.classList.add('active');
+            circle.addEventListener('click', () => {
+                document.querySelectorAll('.neon-circle').forEach(c => c.classList.remove('active'));
+                circle.classList.add('active');
+                document.documentElement.style.setProperty('--accent-color', color);
+                document.documentElement.style.setProperty('--msg-user', color);
+                document.getElementById('nav-logo-bg').style.backgroundColor = color;
+                document.getElementById('app-logo-bg').style.backgroundColor = color;
+            });
+            pickerContainer.appendChild(circle);
+        });
+
+        document.getElementById('color-bg-main').addEventListener('input', (e) => document.documentElement.style.setProperty('--bg-main', e.target.value));
+        document.getElementById('color-bg-sidebar').addEventListener('input', (e) => document.documentElement.style.setProperty('--bg-sidebar', e.target.value));
+        document.getElementById('color-bg-topbar').addEventListener('input', (e) => document.documentElement.style.setProperty('--bg-topbar', e.target.value + 'cc'));
+
+        document.getElementById('category-shape').addEventListener('change', (e) => {
+            const radius = e.target.value === 'pills' ? '9999px' : '12px';
+            document.documentElement.style.setProperty('--category-radius', radius);
+        });
+
+        document.getElementById('category-size').addEventListener('change', (e) => {
+            const padding = e.target.value === 'small' ? '0.5rem 1.25rem' : '0.8rem 2rem';
+            document.documentElement.style.setProperty('--category-padding', padding);
+        });
+
+        document.getElementById('add-cat-btn').addEventListener('click', () => {
+            const name = document.getElementById('custom-cat-input').value;
+            if(name) {
+                const btn = document.createElement('button');
+                btn.className = 'category-btn px-5 py-2 rounded-full tag-pill text-xs font-semibold whitespace-nowrap';
+                btn.dataset.filter = name;
+                btn.innerText = name;
+                document.getElementById('category-container').appendChild(btn);
+                document.getElementById('custom-cat-input').value = '';
+            }
+        });
+
+        const bgDropZone = document.getElementById('bg-drop-zone');
+        const bgInput = document.getElementById('bg-file-input');
+        const clearBgBtn = document.getElementById('clear-bg-btn');
+
+        function setBackground(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.body.style.backgroundImage = `url('${e.target.result}')`;
+                try { localStorage.setItem('custom_bg_image', e.target.result); } catch(e) { console.warn("Image too big"); }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        bgDropZone.addEventListener('click', () => bgInput.click());
+        bgInput.addEventListener('change', (e) => { if(e.target.files[0]) setBackground(e.target.files[0]); });
+
+        bgDropZone.addEventListener('dragover', (e) => { e.preventDefault(); bgDropZone.classList.add('border-orange-500'); });
+        bgDropZone.addEventListener('dragleave', (e) => { e.preventDefault(); bgDropZone.classList.remove('border-orange-500'); });
+        bgDropZone.addEventListener('drop', (e) => {
+            e.preventDefault(); bgDropZone.classList.remove('border-orange-500');
+            if(e.dataTransfer.files[0] && e.dataTransfer.files[0].type.startsWith('image/')) setBackground(e.dataTransfer.files[0]);
+        });
+
+        clearBgBtn.addEventListener('click', (e) => { e.stopPropagation(); document.body.style.backgroundImage = ''; localStorage.removeItem('custom_bg_image'); });
+        const savedBg = localStorage.getItem('custom_bg_image');
+        if(savedBg) document.body.style.backgroundImage = `url('${savedBg}')`;
+
+        document.querySelectorAll('.style-card').forEach(card => {
+            card.addEventListener('click', () => {
+                document.querySelectorAll('.style-card').forEach(c => c.classList.remove('active'));
+                card.classList.add('active');
+                applyPlatformStyles(card.dataset.platform);
+            });
+        });
+
+        function applyPlatformStyles(platform) {
+            const root = document.documentElement;
+            const body = document.body;
+
+            switch(platform) {
+                case 'whatsapp':
+                    root.style.setProperty('--accent-color', '#25D366');
+                    root.style.setProperty('--bg-main', '#ece5dd');
+                    root.style.setProperty('--bg-sidebar', '#075E54');
+                    root.style.setProperty('--bg-topbar', '#128C7E');
+                    root.style.setProperty('--main-font', "'Helvetica Neue', Helvetica, Arial, sans-serif");
+                    root.style.setProperty('--category-radius', '8px');
+                    body.classList.replace('text-white', 'text-slate-900');
+                    break;
+                case 'instagram':
+                    root.style.setProperty('--accent-color', '#E1306C');
+                    root.style.setProperty('--bg-main', '#ffffff');
+                    root.style.setProperty('--bg-sidebar', '#fafafa');
+                    root.style.setProperty('--bg-topbar', 'rgba(255, 255, 255, 0.9)');
+                    root.style.setProperty('--main-font', "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica");
+                    root.style.setProperty('--category-radius', '24px');
+                    body.style.color = '#262626';
+                    break;
+                case 'facebook':
+                    root.style.setProperty('--accent-color', '#1877F2');
+                    root.style.setProperty('--bg-main', '#f0f2f5');
+                    root.style.setProperty('--bg-sidebar', '#ffffff');
+                    root.style.setProperty('--bg-topbar', '#ffffff');
+                    root.style.setProperty('--main-font', "'Segoe UI', Helvetica, Arial, sans-serif");
+                    root.style.setProperty('--category-radius', '4px');
+                    body.style.color = '#1c1e21';
+                    break;
+                case 'telegram':
+                    root.style.setProperty('--accent-color', '#0088cc');
+                    root.style.setProperty('--bg-main', '#ffffff');
+                    root.style.setProperty('--bg-sidebar', '#ffffff');
+                    root.style.setProperty('--bg-topbar', '#5682a3');
+                    root.style.setProperty('--main-font', "'Open Sans', sans-serif");
+                    root.style.setProperty('--category-radius', '50px');
+                    body.style.color = '#222222';
+                    break;
+                default: location.reload();
+            }
+            lucide.createIcons();
+        }
+
+        const translations = {
+            es: { create_char: "Crear personaje", community: "Comunidad", neural_records: "Expediente neuronal", settings_btn: "Configuraciones", nav_explore: "Explorar", nav_create: "Crear", nav_chats: "Mis Chats", hero_title_1: "Mundo IA de", hero_title_2: "Tus Sueños", hero_desc: "Chatea con personajes únicos y crea tus propias historias.", cat_all: "Todo", cat_fav: "Favoritos" },
+            en: { create_char: "Create Character", community: "Community", neural_records: "Neural Records", settings_btn: "Settings", nav_explore: "Explore", nav_create: "Create", nav_chats: "My Chats", hero_title_1: "The AI World of", hero_title_2: "Your Dreams", hero_desc: "Chat with unique characters and build your stories.", cat_all: "All", cat_fav: "Favorites" },
+            fr: { create_char: "Créer personnage", community: "Communauté", neural_records: "Dossiers neuronaux", settings_btn: "Paramètres", nav_explore: "Explorer", nav_create: "Créer", nav_chats: "Mes Chats", hero_title_1: "Le monde IA de", hero_title_2: "Vos Rêves", hero_desc: "Discutez avec des personnages uniques.", cat_all: "Tout", cat_fav: "Favoris" },
+            pt: { create_char: "Criar personaje", community: "Comunidade", neural_records: "Registros Neurais", settings_btn: "Configurações", nav_explore: "Explorar", nav_create: "Criar", nav_chats: "Meus Chats", hero_title_1: "O Mundo IA dos", hero_title_2: "Seus Sonhos", hero_desc: "Converse com personajes únicos.", cat_all: "Tudo", cat_fav: "Favoritos" }
+        };
+
+        document.getElementById('lang-selector').addEventListener('change', (e) => {
+            const lang = e.target.value;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if(translations[lang][key]) el.textContent = translations[lang][key];
+            });
+        });
+
+        document.getElementById('export-json').addEventListener('click', () => {
+            const data = { theme: getComputedStyle(document.documentElement).getPropertyValue('--accent-color'), timestamp: Date.now() };
+            const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+            downloadBlob(blob, 'config_lucel.json');
+        });
+
+        document.getElementById('export-html').addEventListener('click', () => {
+            const htmlContent = document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], {type: 'text/html'});
+            downloadBlob(blob, 'lucel_workspace.html');
+        });
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-blue-500', 'bg-blue-500/20'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-blue-500', 'bg-blue-500/20'));
+        dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('border-blue-500', 'bg-blue-500/20'); handleFiles(e.dataTransfer.files); });
+        fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+        function handleFiles(files) {
+            Array.from(files).forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    if(file.name.endsWith('.json')) {
+                        const data = JSON.parse(e.target.result);
+                        if(data.theme) document.documentElement.style.setProperty('--accent-color', data.theme);
+                    }
+                    alert(`ARCHIVO CARGADO: ${file.name}`);
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        document.getElementById('settings-save').addEventListener('click', () => {
+             const keyInput = document.getElementById('api-key-input').value.trim();
+             if(keyInput) { localStorage.setItem('gemini_api_key', keyInput); globalApiKey = keyInput; }
+             alert("COMPILANDO CAMBIOS... NÚCLEO ACTUALIZADO Y LLAVE GUARDADA.");
+             settingsOverlay.classList.add('hidden'); settingsOverlay.classList.remove('flex');
+        });
+
+        document.getElementById('settings-reset').addEventListener('click', () => location.reload());
+
+        // --- CHAT SYSTEM LOGIC V27 ---
+        const chatInterface = document.getElementById('chat-interface');
+        const rightSidebar = document.getElementById('right-sidebar');
+        const closeChatBtn = document.getElementById('close-chat');
+        const toggleNucleoBtn = document.getElementById('toggle-nucleo');
+        const closeRightSidebarBtn = document.getElementById('close-right-sidebar');
+        const sendMsgBtn = document.getElementById('send-msg-btn');
+        const chatInput = document.getElementById('chat-input');
+        const messagesContainer = document.getElementById('chat-messages');
+        const msgCounter = document.getElementById('msg-counter');
+        const nucleoBackdrop = document.getElementById('nucleo-backdrop');
+        
+        let totalMessages = 0;
+        let currentCharacterCtx = { name: '', desc: '' };
+
+        // --- VS CODE EDITOR & VFS LOGIC ---
+        let aceEditor = null;
+        const vscodeOverlay = document.getElementById('vscode-overlay');
+        const vscodeClose = document.getElementById('close-vscode');
+        const vscodeConsole = document.getElementById('term-view-terminal');
+        const vscodeRun = document.getElementById('vscode-run-btn');
+        const vscodeBackBtn = document.getElementById('vscode-back-btn');
+        const chatAvatarTrigger = document.getElementById('chat-avatar-trigger');
+        const vfsContainer = document.getElementById('vfs-tree-container');
+        const ctxMenu = document.getElementById('ctx-menu');
+        const breadcrumbs = document.getElementById('vscode-crumbs');
+        const envSelector = document.getElementById('env-selector');
+        const editorTabsContainer = document.getElementById('vscode-editor-tabs');
+
+        // Virtual File System Structure Default (PURE PYTHON 3)
+        let projectVFS = {
+            id: 'root',
+            name: 'root',
+            type: 'folder',
+            children: [
+                {
+                    id: 'src', name: 'src', type: 'folder', children: [
+                        { id: 'behaviors', name: 'behaviors', type: 'folder', children: [
+                            { id: 'main', name: 'main.py', type: 'file', content: `# CÓDIGO DEL CEREBRO (Python Standard)\n# Se ejecuta en el Backend Simulado.\nimport requests\nimport json\nimport asyncio\n\nasync def chat(message, context):\n    """\n    Función principal invocada por el sistema en cada mensaje.\n    Argumentos:\n      message (str): El mensaje del usuario.\n      context (dict): Datos del contexto.\n    Retorna:\n      str: La respuesta de la IA.\n    """\n    print(f"Log: Procesando mensaje: {message}")\n    \n    # Ejemplo: Acceder al nombre del personaje desde el contexto\n    char_name = context.get('name', 'IA')\n    \n    if "clima" in message.lower():\n        return "No tengo acceso a sensores externos, pero aquí hace sol."\n        \n    return f"Eco del backend ({char_name}): {message}"` },
+                        ]},
+                        { id: 'utils', name: 'utils.py', type: 'file', content: `# Módulo de utilidades\nimport math\n\ndef calcular_probabilidad(n):\n    return math.sqrt(n)` },
+                    ]
+                },
+                { id: 'readme', name: 'README.txt', type: 'file', content: 'PYTHON BACKEND WORKSPACE\n\nEste entorno simula un servidor Python.\n\nREGLAS:\n1. No uses while True (bloquearía el hilo).\n2. Define siempre una función chat(message, context).\n3. Usa print() para logs.\n4. Librería requests disponible.' }
+            ]
+        };
+
+        // 4. PERSISTENCE & AUTO SAVE (REQUIREMENT 1)
+        function loadVFSFromStorage() {
+            const saved = localStorage.getItem('lucel_vfs_backend_v2');
+            if(saved) {
+                try {
+                    projectVFS = JSON.parse(saved);
+                    console.log("System: VFS Loaded from Persistent Storage.");
+                } catch(e) { console.error("VFS Load Error", e); }
+            }
+        }
+
+        function saveVFS() {
+            // Ensure current editor content is saved to object first
+            if(activeFileId && aceEditor) {
+                const f = findItem(projectVFS, activeFileId);
+                if(f) f.content = aceEditor.getValue();
+            }
+            localStorage.setItem('lucel_vfs_backend_v2', JSON.stringify(projectVFS));
+        }
+
+        // Auto Save Interval (Every 2 seconds if changed)
+        let saveTimer;
+        function triggerAutoSave() {
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(() => {
+                saveVFS();
+                const el = document.querySelector(`.vfs-item[data-id="${activeFileId}"] .dirty-dot`);
+                if(el) el.style.display = 'none'; // Clear dirty flag visually
+            }, 2000);
+        }
+
+        let activeFileId = 'main';
+        let openTabs = ['main']; // Array for tab system
+        let draggedItem = null;
+        let ctxTargetId = null;
+
+        // Initialize Ace (Python Mode Only)
+        function initAceEditor() {
+            if(!aceEditor) {
+                aceEditor = ace.edit("ace-editor");
+                aceEditor.setTheme("ace/theme/twilight");
+                aceEditor.session.setMode("ace/mode/python"); // STRICT PYTHON
+                aceEditor.setOptions({
+                    fontSize: "14pt",
+                    showPrintMargin: false,
+                    enableBasicAutocompletion: true,
+                    enableLiveAutocompletion: true,
+                    enableSnippets: true,
+                    foldStyle: "markbegin",
+                    useWorker: false // Disable syntax checker workers (JSHint won't run on Python)
+                });
+                // Ensure no JS syntax checking happens
+                aceEditor.session.setUseWorker(false);
+
+                // Custom Completer for AI Context
+                var staticWordCompleter = {
+                    getCompletions: function(editor, session, pos, prefix, callback) {
+                        var wordList = ["requests", "print", "def", "return", "import", "class", "if", "else", "json", "chat", "message"];
+                        callback(null, wordList.map(function(word) {
+                            return {
+                                caption: word,
+                                value: word,
+                                meta: "python"
+                            };
+                        }));
+                    }
+                };
+                aceEditor.completers = [staticWordCompleter];
+
+                aceEditor.on("change", () => {
+                   // Mark active file as dirty
+                   const el = document.querySelector(`.vfs-item[data-id="${activeFileId}"] .dirty-dot`);
+                   if(el) el.style.display = 'block';
+                   triggerAutoSave();
+                });
+            }
+        }
+
+        // --- VFS RENDERER ---
+        function renderFileTree(node, container, level = 0) {
+            container.innerHTML = '';
+            node.children.forEach(child => {
+                const itemDiv = document.createElement('div');
+                
+                // Header Line
+                const header = document.createElement('div');
+                header.className = `vfs-item ${child.id === activeFileId ? 'active' : ''}`;
+                header.dataset.id = child.id;
+                header.dataset.type = child.type;
+                header.draggable = true;
+                header.style.paddingLeft = (level * 15 + 10) + 'px';
+                
+                let icon = child.type === 'folder' 
+                    ? `<i data-lucide="chevron-right" class="vfs-arrow ${child.isOpen ? 'open' : ''} w-3 h-3"></i><i data-lucide="folder" class="w-3 h-3 text-blue-300"></i>`
+                    : `<i data-lucide="file-code" class="w-3 h-3 text-blue-400"></i>`;
+                
+                header.innerHTML = `${icon} <span>${child.name}</span> <span class="dirty-dot"></span>`;
+                itemDiv.appendChild(header);
+
+                // Interactions
+                header.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if(child.type === 'folder') {
+                        child.isOpen = !child.isOpen;
+                        renderVFS();
+                    } else {
+                        openFile(child.id);
+                    }
+                });
+
+                header.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    ctxTargetId = child.id;
+                    ctxMenu.style.top = `${e.clientY}px`;
+                    ctxMenu.style.left = `${e.clientX}px`;
+                    ctxMenu.style.display = 'block';
+                });
+
+                // Drag & Drop
+                header.addEventListener('dragstart', (e) => { draggedItem = child; e.target.classList.add('dragging'); });
+                header.addEventListener('dragend', (e) => { draggedItem = null; e.target.classList.remove('dragging'); });
+                header.addEventListener('dragover', (e) => e.preventDefault());
+                header.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if(child.type === 'folder' && draggedItem && draggedItem.id !== child.id) {
+                        moveItem(draggedItem.id, child.id);
+                        renderVFS();
+                    }
+                });
+
+                container.appendChild(itemDiv);
+
+                // Render Children if open folder
+                if(child.type === 'folder' && child.isOpen) {
+                    const childrenContainer = document.createElement('div');
+                    renderFileTree(child, childrenContainer, level + 1);
+                    container.appendChild(childrenContainer);
+                }
+            });
+            lucide.createIcons();
+        }
+
+        function renderVFS() { renderFileTree(projectVFS, vfsContainer); }
+
+        function findItem(node, id) {
+            if(node.id === id) return node;
+            if(node.children) {
+                for(let child of node.children) {
+                    const found = findItem(child, id);
+                    if(found) return found;
+                }
+            }
+            return null;
+        }
+
+        function findParent(node, id) {
+            if(node.children) {
+                for(let child of node.children) {
+                    if(child.id === id) return node;
+                    const found = findParent(child, id);
+                    if(found) return found;
+                }
+            }
+            return null;
+        }
+
+        function moveItem(itemId, targetFolderId) {
+            const item = findItem(projectVFS, itemId);
+            const oldParent = findParent(projectVFS, itemId);
+            const newParent = findItem(projectVFS, targetFolderId);
+            if(item && oldParent && newParent) {
+                oldParent.children = oldParent.children.filter(c => c.id !== itemId);
+                newParent.children.push(item);
+                newParent.isOpen = true; // Auto open target
+            }
+        }
+
+        // 3. TABS LOGIC - UPDATED FOR MULTIPLE TABS
+        function openFile(id) {
+            const file = findItem(projectVFS, id);
+            if(file && file.type === 'file') {
+                // Save current content if active exists
+                if(activeFileId) {
+                    const prev = findItem(projectVFS, activeFileId);
+                    if(prev) prev.content = aceEditor.getValue();
+                }
+                
+                // Add to Tabs if not exists
+                if(!openTabs.includes(id)) {
+                    openTabs.push(id);
+                }
+
+                activeFileId = id;
+                aceEditor.setValue(file.content, -1);
+                updateBreadcrumbs(id);
+                renderVFS();
+                renderTabs(); // New function for tab array
+                
+                // Mode strict python
+                aceEditor.session.setMode("ace/mode/python");
+            }
+        }
+        
+        function renderTabs() {
+            editorTabsContainer.innerHTML = '';
+            openTabs.forEach(tabId => {
+                const file = findItem(projectVFS, tabId);
+                if(!file) return;
+
+                const tab = document.createElement('div');
+                tab.className = `vscode-tab ${tabId === activeFileId ? 'active' : ''}`;
+                const iconClass = 'text-blue-400';
+                
+                tab.innerHTML = `<i data-lucide="file-code" class="w-3 h-3 ${iconClass}"></i> ${file.name} <i data-lucide="x" class="w-3 h-3 tab-close cursor-pointer hover:text-red-500"></i>`;
+                
+                // Click to switch
+                tab.addEventListener('click', (e) => {
+                    if(!e.target.closest('.tab-close')) openFile(tabId);
+                });
+
+                // Close tab (CRUD: CLOSE)
+                tab.querySelector('.tab-close').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    closeTab(tabId);
+                });
+
+                editorTabsContainer.appendChild(tab);
+            });
+            lucide.createIcons();
+        }
+
+        function closeTab(id) {
+            openTabs = openTabs.filter(t => t !== id);
+            if(openTabs.length === 0) {
+                // No tabs open logic, clear editor
+                activeFileId = null;
+                aceEditor.setValue("", -1);
+            } else if (id === activeFileId) {
+                // Switch to last available
+                openFile(openTabs[openTabs.length - 1]);
+            } else {
+                renderTabs();
+            }
+        }
+
+        function updateBreadcrumbs(id) {
+            let path = [];
+            let curr = findItem(projectVFS, id);
+            while(curr && curr.id !== 'root') {
+                path.unshift(curr.name);
+                curr = findParent(projectVFS, curr.id);
+            }
+            path.unshift('root');
+            breadcrumbs.innerText = path.join(' > ');
+        }
+
+        // Context Menu Actions - EXPLORER MENU
+        const explorerMenuTrigger = document.getElementById('explorer-menu-trigger');
+        explorerMenuTrigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            ctxTargetId = 'root'; // Default to root
+            ctxMenu.style.top = `${e.clientY}px`;
+            ctxMenu.style.left = `${e.clientX}px`;
+            ctxMenu.style.display = 'block';
+        });
+
+        document.addEventListener('click', () => ctxMenu.style.display = 'none');
+        
+        document.getElementById('ctx-new-file').addEventListener('click', () => {
+            const parent = ctxTargetId ? (findItem(projectVFS, ctxTargetId).type === 'folder' ? findItem(projectVFS, ctxTargetId) : findParent(projectVFS, ctxTargetId)) : projectVFS;
+            const name = prompt("Nombre del archivo (ej: script.py):");
+            if(name) {
+                const newId = Date.now().toString();
+                parent.children.push({ id: newId, name: name, type: 'file', content: '# Nuevo archivo Python' });
+                parent.isOpen = true;
+                renderVFS();
+                saveVFS();
+                openFile(newId);
+            }
+        });
+
+        document.getElementById('ctx-new-folder').addEventListener('click', () => {
+            const parent = ctxTargetId ? (findItem(projectVFS, ctxTargetId).type === 'folder' ? findItem(projectVFS, ctxTargetId) : findParent(projectVFS, ctxTargetId)) : projectVFS;
+            const name = prompt("Nombre de carpeta:");
+            if(name) {
+                parent.children.push({ id: Date.now().toString(), name: name, type: 'folder', children: [], isOpen: true });
+                renderVFS();
+                saveVFS();
+            }
+        });
+        
+        document.getElementById('ctx-rename').addEventListener('click', () => {
+             const item = findItem(projectVFS, ctxTargetId);
+             if(item) {
+                 const newName = prompt("Renombrar a:", item.name);
+                 if(newName) {
+                     item.name = newName;
+                     renderVFS();
+                     renderTabs(); // Update tabs if renamed
+                     saveVFS();
+                 }
+             }
+        });
+
+        document.getElementById('ctx-delete').addEventListener('click', () => {
+            if(confirm("¿Borrar elemento permanentemente?")) {
+                const p = findParent(projectVFS, ctxTargetId);
+                p.children = p.children.filter(c => c.id !== ctxTargetId);
+                // Remove from tabs if open
+                if(openTabs.includes(ctxTargetId)) closeTab(ctxTargetId);
+                renderVFS();
+                saveVFS();
+            }
+        });
+
+        // --- COMPILER & TERMINAL LOGIC ---
+        
+        // Expose to window for worker to call
+        window.logToVSConsole = function(msg, type = "INFO") {
+            const time = new Date().toLocaleTimeString();
+            let color = type === "ERROR" ? "text-red-500" : (type === "WARN" ? "text-yellow-500" : "text-blue-400");
+            const line = `<div><span class="opacity-50">[${time}]</span> <span class="${color}">${type}:</span> ${msg}</div>`;
+            vscodeConsole.insertAdjacentHTML('beforeend', line);
+            vscodeConsole.scrollTop = vscodeConsole.scrollHeight;
+        }
+
+        // 2. REAL EXECUTION ENGINE
+        vscodeRun.addEventListener('click', async () => {
+            // REQUERIMIENTO 4: LIMPIEZA DE TERMINAL
+            vscodeConsole.innerHTML = '';
+            document.getElementById('problem-count').classList.add('hidden'); // Clear errors
+
+            saveVFS();
+            logToVSConsole("Deploying code to local backend server...", "SYSTEM");
+            
+            // Extract Main Code
+            const mainFile = findItem(projectVFS, 'main') || findItem(projectVFS.children[0].children[0].children[0], 'main'); // Lazy path check for default structure
+            let codeToRun = "";
+            
+            // Simplistic extraction: Just grab the currently active file or main.py
+            if(activeFileId) {
+                 codeToRun = aceEditor.getValue();
+            } else {
+                 codeToRun = "print('No file selected')";
+            }
+
+            localBackend.postMessage({ type: 'deploy', code: codeToRun });
+            
+            // Define logic presence
+            currentCharacterCtx.customCode = true; 
+            
+            animateAndClose(); // ANIMATION TRANSITION
+        });
+        
+        function animateAndClose() {
+            vscodeOverlay.classList.add('fade-out');
+            setTimeout(() => {
+                vscodeOverlay.classList.remove('active');
+                vscodeOverlay.classList.remove('fade-out');
+                // Open chat if not open
+                if(!chatInterface.classList.contains('active')) {
+                     chatInterface.classList.add('active');
+                }
+                alert("BACKEND ACTUALIZADO. La lógica Python ahora controla el chat.");
+            }, 400); // Match CSS transition
+        }
+
+        // 1. BACK BUTTON LOGIC
+        vscodeBackBtn.addEventListener('click', () => {
+             saveVFS(); // Autosave before leaving
+             vscodeOverlay.classList.remove('active');
+        });
+
+        // Terminal Interaction
+        const termInput = document.createElement('div');
+        termInput.className = 'term-input-line';
+        termInput.innerHTML = '<span class="text-green-500">➜</span> <input type="text" class="term-input" placeholder="Command...">';
+        vscodeConsole.parentElement.appendChild(termInput);
+        const realInput = termInput.querySelector('input');
+        
+        realInput.addEventListener('keydown', (e) => {
+            if(e.key === 'Enter') {
+                const cmd = realInput.value.trim();
+                logToVSConsole(`$ ${cmd}`, "USER");
+                realInput.value = '';
+                
+                if(cmd === 'clear') { vscodeConsole.innerHTML = ''; }
+                else if(cmd === 'help') { logToVSConsole("Available: deploy, clear"); }
+                else if(cmd === 'deploy') { vscodeRun.click(); }
+                else { logToVSConsole("Command not found locally.", "ERROR"); }
+            }
+        });
+
+        // Terminal Tabs
+        document.querySelectorAll('.term-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.term-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                if(tab.dataset.term === 'terminal') {
+                    document.getElementById('term-view-terminal').classList.remove('hidden');
+                    document.getElementById('term-view-problems').classList.add('hidden');
+                    vscodeConsole.parentElement.appendChild(termInput); // Move input here
+                } else if(tab.dataset.term === 'problems') {
+                     document.getElementById('term-view-terminal').classList.add('hidden');
+                     document.getElementById('term-view-problems').classList.remove('hidden');
+                     termInput.remove(); // Hide input in problems view
+                }
+            });
+        });
+
+        // Open/Close Overlay
+        chatAvatarTrigger.addEventListener('click', () => {
+            vscodeOverlay.classList.add('active');
+            initAceEditor();
+            renderVFS();
+            openFile('main'); // Default file
+        });
+
+        vscodeClose.addEventListener('click', () => {
+            saveVFS();
+            vscodeOverlay.classList.remove('active');
+        });
+
+
+        // --- NUCLEUS RENDER & CRUD FUNCTIONS ---
+        const factsList = document.getElementById('nucleo-facts-list');
+        const rulesList = document.getElementById('nucleo-rules-list');
+        const blocksList = document.getElementById('nucleo-blocks-list');
+
+        function renderNucleus() {
+            factsList.innerHTML = '';
+            activeFacts.forEach((fact, index) => {
+                const li = document.createElement('li');
+                li.className = 'flex gap-2 items-start relative group pl-1 bg-green-500/5 p-2 rounded border border-green-500/10';
+                li.innerHTML = `<span class="text-green-500 mt-1">►</span> <span class="opacity-80 flex-1">${fact}</span><div class="nucleo-controls"><button onclick="deleteFact(${index})" class="nucleo-mini-btn"><i data-lucide="trash-2" class="w-3 h-3"></i></button></div>`;
+                factsList.appendChild(li);
+            });
+            rulesList.innerHTML = '';
+            activeRules.forEach((rule, index) => {
+                const li = document.createElement('li');
+                li.className = 'nucleo-panel-item text-xs text-neutral-300 relative group border-l-2 border-l-red-500';
+                li.innerHTML = `${rule}<div class="nucleo-controls"><button onclick="deleteRule(${index})" class="nucleo-mini-btn"><i data-lucide="trash-2" class="w-3 h-3"></i></button></div>`;
+                rulesList.appendChild(li);
+            });
+            blocksList.innerHTML = '';
+            activeContextBlocks.forEach((block, index) => {
+                const div = document.createElement('div');
+                div.className = 'nucleo-panel-item relative group border-l-2 border-l-purple-500';
+                div.innerHTML = `<p class="text-[10px] text-purple-300 font-bold mb-1 border-b border-white/5 pb-1">BLOQUE #${index + 1}</p><p class="text-xs text-neutral-300">${block}</p><div class="nucleo-controls"><button onclick="editContextBlock(${index})" class="nucleo-mini-btn"><i data-lucide="edit-2" class="w-3 h-3"></i></button><button onclick="deleteContextBlock(${index})" class="nucleo-mini-btn"><i data-lucide="trash-2" class="w-3 h-3"></i></button></div>`;
+                blocksList.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        window.deleteFact = (index) => { activeFacts.splice(index, 1); saveCharacterNucleus(); renderNucleus(); };
+        window.deleteRule = (index) => { activeRules.splice(index, 1); saveCharacterNucleus(); renderNucleus(); };
+        window.deleteContextBlock = (index) => { activeContextBlocks.splice(index, 1); saveCharacterNucleus(); renderNucleus(); };
+        window.editContextBlock = (index) => {
+            const newText = prompt("Editar Bloque de Contexto:", activeContextBlocks[index]);
+            if(newText) { activeContextBlocks[index] = newText; saveCharacterNucleus(); renderNucleus(); }
+        };
+
+        document.getElementById('btn-add-rule').addEventListener('click', () => { const rule = prompt("Nueva Regla Absoluta:"); if(rule) { activeRules.push(rule); saveCharacterNucleus(); renderNucleus(); } });
+        document.getElementById('btn-add-context').addEventListener('click', () => { const block = prompt("Nuevo Bloque de Contexto:"); if(block) { activeContextBlocks.push(block); saveCharacterNucleus(); renderNucleus(); } });
+
+        document.addEventListener('click', (e) => {
+            const trigger = e.target.closest('.menu-trigger');
+            const actionBtn = e.target.closest('.dropdown-menu button');
+            const categoryBtn = e.target.closest('.category-btn');
+            const card = e.target.closest('.character-card');
+
+            if (card && !trigger && !actionBtn) {
+                const name = card.querySelector('.character-name').textContent;
+                const img = card.querySelector('img').src;
+                const desc = card.querySelector('.character-desc').textContent;
+                openChat(name, img, desc);
+                return;
+            }
+
+            if (!trigger && !actionBtn) document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('show'));
+
+            if (trigger) {
+                const menu = trigger.nextElementSibling;
+                document.querySelectorAll('.dropdown-menu').forEach(m => { if(m !== menu) m.classList.remove('show'); });
+                menu.classList.toggle('show');
+            }
+
+            if (actionBtn) {
+                const card = actionBtn.closest('.character-card');
+                const menu = actionBtn.closest('.dropdown-menu');
+                menu.classList.remove('show');
+
+                if (actionBtn.classList.contains('action-delete')) card.remove();
+                if (actionBtn.classList.contains('action-fav')) {
+                    const isFav = card.getAttribute('data-is-fav') === 'true';
+                    card.setAttribute('data-is-fav', !isFav);
+                    card.classList.toggle('is-favorite');
+                }
+                if (actionBtn.classList.contains('action-duplicate')) {
+                    const clone = card.cloneNode(true);
+                    clone.classList.remove('is-favorite');
+                    clone.setAttribute('data-is-fav', 'false');
+                    clone.querySelector('.dropdown-menu').classList.remove('show');
+                    document.getElementById('characters-grid').prepend(clone);
+                    lucide.createIcons();
+                }
+            }
+
+            if (categoryBtn) {
+                const filter = categoryBtn.getAttribute('data-filter');
+                document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
+                categoryBtn.classList.add('active');
+                document.querySelectorAll('.character-card').forEach(card => {
+                    const cat = card.getAttribute('data-category');
+                    const isFav = card.getAttribute('data-is-fav') === 'true';
+                    card.style.display = (filter === 'all' || (filter === 'fav' && isFav) || cat === filter) ? 'block' : 'none';
+                });
+            }
+        });
+
+        function openChat(name, img, desc) {
+            const regData = characterRegistry[name];
+            chatHistory = [];
+            window.activeChatHistory = chatHistory;
+            
+            if(regData) {
+                currentCharacterCtx = regData;
+            } else {
+                currentCharacterCtx = { name, desc, lore: 'Desconocido', personality: 'Neutral', apiKey: SYSTEM_KEYS.gemini, customCode: null, memory: {} };
+            }
+            
+            // LOAD SPECIFIC PERSISTENT MEMORY
+            loadCharacterNucleus(name);
+
+            document.getElementById('chat-entity-name').textContent = name;
+            document.getElementById('chat-avatar-img').src = img;
+            chatInterface.classList.add('active');
+            // Remove overflow hidden from body, handle via app-wrapper
+            messagesContainer.innerHTML = '';
+            
+            if(currentCharacterCtx.greeting) {
+                addBubble(currentCharacterCtx.greeting, 'ai');
+                chatHistory.push({ role: "model", parts: [{ text: currentCharacterCtx.greeting }] });
+            } else {
+                 const msg = "Conexión establecida. Servidor Python listo.";
+                 addBubble(msg, 'ai');
+                 chatHistory.push({ role: "model", parts: [{ text: msg }] });
+            }
+            renderNucleus();
+        }
+
+        closeChatBtn.addEventListener('click', () => {
+            chatInterface.classList.remove('active');
+            rightSidebar.classList.remove('active');
+            nucleoBackdrop.classList.remove('active');
+        });
+
+        toggleNucleoBtn.addEventListener('click', () => {
+            rightSidebar.classList.toggle('active');
+            nucleoBackdrop.classList.toggle('active');
+            renderNucleus();
+        });
+        
+        nucleoBackdrop.addEventListener('click', () => {
+            rightSidebar.classList.remove('active');
+            nucleoBackdrop.classList.remove('active');
+        });
+
+        closeRightSidebarBtn.addEventListener('click', () => {
+            rightSidebar.classList.remove('active');
+            nucleoBackdrop.classList.remove('active');
+        });
+
+        // COLLECT DATA HELPER
+        function collectNeuralData() {
+            return {
+                name: document.getElementById('neural-name')?.value || '',
+                age: document.getElementById('neural-age')?.value || '',
+                gender: document.getElementById('neural-gender')?.value || '',
+                height: document.getElementById('neural-height')?.value || '',
+                eyes: document.getElementById('neural-eyes')?.value || '',
+                hair: document.getElementById('neural-hair')?.value || '',
+                clothes: document.getElementById('neural-clothes')?.value || '',
+                features: document.getElementById('neural-features')?.value || '',
+                personality: document.getElementById('neural-personality')?.value || '',
+                likes: document.getElementById('neural-likes')?.value || '',
+                dislikes: document.getElementById('neural-dislikes')?.value || '',
+                fears: document.getElementById('neural-fears')?.value || '',
+                ethics: document.getElementById('neural-ethics')?.value || '',
+                routine: document.getElementById('neural-routine')?.value || '',
+                inventory: document.getElementById('neural-inventory')?.value || '',
+                occupation: document.getElementById('neural-occupation')?.value || '',
+                social: document.getElementById('neural-social')?.value || '',
+                bio: document.getElementById('neural-bio')?.value || '',
+                skills: document.getElementById('neural-skills')?.value || '',
+                secrets: document.getElementById('neural-secrets')?.value || ''
+            };
+        }
+
+        async function sendMessage() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            if (!isBackendReady && (currentCharacterCtx.pythonScript || currentCharacterCtx.customCode)) {
+                // Wait for backend or fail gracefully
+            }
+
+            addBubble(text, 'user');
+            chatInput.value = '';
+            totalMessages++;
+            updateNucleoStats();
+            chatHistory.push({ role: "user", parts: [{ text: text }] });
+
+            // SIMULATED MEMORY FOR DEFAULT MODE
+            if (text.length > 20 && Math.random() > 0.8 && !currentCharacterCtx.pythonScript) {
+                activeFacts.push("Usuario mencionó: " + text.substring(0, 15) + "...");
+                saveCharacterNucleus();
+                renderNucleus();
+            }
+
+            const loadingId = 'loading-' + Date.now();
+            addBubble('<span id="backend-loader"><i data-lucide="server" class="w-3 h-3 animate-pulse inline"></i> Enviando a backend...</span>', 'ai', loadingId);
+            lucide.createIcons();
+
+            // CHECK IF USING PYTHON BACKEND
+            if (currentCharacterCtx.pythonScript || currentCharacterCtx.customCode) {
+                 if(currentCharacterCtx.pythonScript) {
+                     localBackend.postMessage({ type: 'deploy', code: currentCharacterCtx.pythonScript }); 
+                 }
+                 
+                 setTimeout(() => {
+                     // PASAR EXPEDIENTE COMPLETO AL WORKER (CONCIENCIA TOTAL)
+                     const neuralData = collectNeuralData();
+                     
+                     localBackend.postMessage({
+                        type: 'request',
+                        message: text,
+                        contextData: { 
+                            character: {
+                                name: currentCharacterCtx.name,
+                                lore: currentCharacterCtx.lore,
+                                desc: currentCharacterCtx.desc,
+                                personality: currentCharacterCtx.personality,
+                                apiKey: currentCharacterCtx.apiKey || globalApiKey
+                            },
+                            neural: neuralData // Full Neural Record
+                        }
+                     });
+                 }, 50);
+                 
+                return;
+            } 
+
+            const responseText = await getAIResponse(text, currentCharacterCtx);
+            const loader = document.getElementById(loadingId);
+            if(loader) loader.remove();
+            
+            addBubble(responseText, 'ai');
+            chatHistory.push({ role: "model", parts: [{ text: responseText }] });
+            totalMessages++;
+            updateNucleoStats();
+        }
+
+        async function fetchGemini(apiKey, model, systemPrompt, userText) {
+            if(!model || model === 'custom') model = 'gemini-1.5-flash';
+            
+            const executeGeminiRequest = async (currentModel) => {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key={api_key}`;
+                const payload = {
+                    systemInstruction: { parts: [{ text: systemPrompt }] },
+                    contents: [ ...chatHistory ],
+                    generationConfig: { temperature: 0.9, maxOutputTokens: 500 }
+                };
+
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (response.status === 400 || response.status === 403) throw new Error("API Key Invalid");
+                if (!response.ok) throw new Error(`Gemini Error ${response.status}`);
+                const data = await response.json();
+                return data.candidates[0].content.parts[0].text;
+            };
+
+            try {
+                return await executeGeminiRequest(model);
+            } catch (e) {
+                try { return await executeGeminiRequest('gemini-1.5-flash'); } catch (e2) { return `[Error: ${e2.message}]`; }
+            }
+        }
+
+        async function getAIResponse(input, charCtx) {
+            return "[SISTEMA] No hay lógica de backend definida. Abre el editor (Click en avatar) y pulsa 'Deploy to Server' para activar el cerebro Python.";
+        }
+
+        window.deleteMessage = (element) => { element.remove(); totalMessages--; updateNucleoStats(); };
+
+        messagesContainer.addEventListener('dblclick', (e) => {
+            const bubble = e.target.closest('.chat-bubble');
+            if(bubble && confirm("¿Borrar?")) deleteMessage(bubble);
+        });
+
+        function addBubble(text, type, id = null) {
+            const div = document.createElement('div');
+            div.className = `chat-bubble ${type}`;
+            if(id) div.id = id;
+            let formattedText = text.replace(/\*(.*?)\*/g, '<span class="chat-action">$1</span>').replace(/\n/g, '<br>');
+            div.innerHTML = formattedText;
+            const time = document.createElement('span');
+            time.className = 'text-[9px] opacity-60 absolute bottom-1 right-2';
+            const now = new Date();
+            time.textContent = `${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}`;
+            div.appendChild(time);
+            div.style.paddingBottom = '16px';
+            messagesContainer.appendChild(div);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        function updateNucleoStats() { msgCounter.textContent = totalMessages; }
+
+        sendMsgBtn.addEventListener('click', sendMessage);
+        chatInput.addEventListener('keypress', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+
+    </script>
+</body>
+</html>
